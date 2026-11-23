@@ -5,6 +5,24 @@
   const translations = {
   ro: {
       today: "Astăzi",
+      calendarTitle: "Calendar",
+      calendarDescription: "Planifică zilele la birou, de acasă și în concediu.",
+      personalView: "Personal",
+      teamView: "Echipă",
+      dayType: "Tip de zi",
+      colleague: "Coleg",
+      searchColleague: "Caută un coleg",
+      dateLabel: "Dată",
+      add: "Adaugă",
+      close: "Închide",
+      previousMonth: "Luna anterioară",
+      nextMonth: "Luna următoare",
+      calendarActions: "Acțiuni calendar",
+      selectDays: "Selectare multiplă",
+      actions: "Acțiuni",
+      editSelection: "Editează selecția",
+      selectionPrompt: "Selectează zilele din calendar, apoi aplică o stare.",
+      selectedDays: "zile selectate",
       totalAtOffice: "Total la birou",
       noColleagues: "Niciun coleg prezent la birou.",
   capacity: "Capacitate",
@@ -57,6 +75,11 @@
       weekdaysShort: ["Lun", "Mar", "Mie", "Joi", "Vin", "Sam", "Dum"],
       colleagues: "colegi",
       personalSummary: "Rezumat personal:",
+      plannedOffice: "Office planificat",
+      holidays: "Sărbători",
+      plannedDays: "Zile planificate",
+      holidayExcluded: "Zi liberă · exclusă din total",
+      officeTarget: "Ținta lunii",
       daysOffice: "Zile Office + Sărbători",
       daysHome: "Zile Home",
       daysVacation: "Zile Vacanță",
@@ -85,6 +108,17 @@
       weekend: "Weekend",
       day: "Ziua",
       settings: "Setări",
+      floorPlan: {
+        eyebrow: "Planificare echipă", title: "Planul biroului", dateLabel: "Ziua afișată",
+        occupied: "Ocupat", free: "Liber",
+        note: "Prezență planificată, fără rezervare sau alocare nominală.",
+        over: "peste capacitate", full: "Toate locurile ocupate", available: "locuri disponibile",
+        homeHint: "Limita se salvează în cont și este disponibilă pe toate dispozitivele.",
+        advanced: "Setări avansate de salvare", invalidLimit: "Introdu un număr întreg de la 0 în sus.",
+        settingsError: "Setările nu au putut fi sincronizate cu contul.",
+        settingsSaved: "Setări sincronizate în cont · limită Home:",
+        loadingPreferences: "Se încarcă preferințele contului…"
+      },
       save: "Salvează",
       maxHomeDays: "Zile maxime Home Office / lună",
   maxSeats: "Locuri maxime (capacitate echipă)",
@@ -125,7 +159,7 @@
       adaptiveDebounce_help: "Ajustează automat întârzierea de salvare în funcție de ritmul modificărilor.",
       baseDebounce_help: "Valoarea de plecare a întârzierii (ms) pentru salvare automată.",
       minDebounce_help: "Limita inferioară la care poate ajunge debounce-ul adaptiv.",
-      maxDebounce_help: "Limita superioară la care poate urca debounce-ul adaptiv." 
+      maxDebounce_help: "Limita superioară la care poate urca debounce-ul adaptiv."
   ,profile: "Profil"
   ,coreIndicators: "Indicatori principali"
   ,workingDaysInMonth: "Zile lucrătoare"
@@ -238,6 +272,24 @@
     },
   en: {
       today: "Today",
+      calendarTitle: "Calendar",
+      calendarDescription: "Plan your office, home and vacation days.",
+      personalView: "Personal",
+      teamView: "Team",
+      dayType: "Day type",
+      colleague: "Colleague",
+      searchColleague: "Find a colleague",
+      dateLabel: "Date",
+      add: "Add",
+      close: "Close",
+      previousMonth: "Previous month",
+      nextMonth: "Next month",
+      calendarActions: "Calendar actions",
+      selectDays: "Multi-select",
+      actions: "Actions",
+      editSelection: "Edit selection",
+      selectionPrompt: "Select days in the calendar, then apply a state.",
+      selectedDays: "days selected",
       totalAtOffice: "Total at office",
       noColleagues: "No colleagues at the office.",
   capacity: "Capacity",
@@ -290,6 +342,11 @@
       weekdaysShort: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
       colleagues: "colleagues",
       personalSummary: "Personal summary:",
+      plannedOffice: "Planned Office",
+      holidays: "Holidays",
+      plannedDays: "Planned days",
+      holidayExcluded: "Day off · excluded from total",
+      officeTarget: "Monthly target",
       daysOffice: "Office days",
       daysHome: "Home days",
       daysVacation: "Vacation days",
@@ -318,6 +375,17 @@
       weekend: "Weekend",
       day: "Day",
       settings: "Settings",
+      floorPlan: {
+        eyebrow: "Team planning", title: "Office floor plan", dateLabel: "Displayed day",
+        occupied: "Occupied", free: "Free",
+        note: "Planned attendance only. Seats are not assigned or reserved.",
+        over: "over capacity", full: "All seats occupied", available: "seats available",
+        homeHint: "The limit is saved to your account and available on every device.",
+        advanced: "Advanced save settings", invalidLimit: "Enter a whole number of 0 or more.",
+        settingsError: "The settings could not be synced to your account.",
+        settingsSaved: "Settings synced to account · Home limit:",
+        loadingPreferences: "Loading account preferences…"
+      },
       save: "Save",
       maxHomeDays: "Max Home Office days / month",
   maxSeats: "Max seats (team capacity)",
@@ -358,7 +426,7 @@
       adaptiveDebounce_help: "Automatically adjusts save delay based on edit frequency.",
       baseDebounce_help: "Starting debounce delay (ms) for auto-save.",
       minDebounce_help: "Lower bound the adaptive debounce will not go below.",
-      maxDebounce_help: "Upper bound the adaptive debounce will not exceed." 
+      maxDebounce_help: "Upper bound the adaptive debounce will not exceed."
   ,profile: "Profile"
   ,coreIndicators: "Core indicators"
   ,workingDaysInMonth: "Working weekdays"
@@ -496,6 +564,21 @@
       if(sideTitles[0]) sideTitles[0].textContent = translations[lang].view;
       if(sideTitles[1]) sideTitles[1].textContent = translations[lang].customHolidays;
       if(sideTitles[2]) sideTitles[2].textContent = translations[lang].filterCalendar;
+      document.querySelectorAll('[data-text]').forEach(element => {
+        const key = element.dataset.text;
+        const value = key.split('.').reduce((current, part) => current?.[part], translations[lang]);
+        if(typeof value === 'string') element.textContent = value;
+      });
+      document.querySelectorAll('[data-title]').forEach(element => {
+        const value = translations[lang][element.dataset.title];
+        if(value) element.title = value;
+      });
+      document.querySelectorAll('[data-label]').forEach(element => {
+        const value = translations[lang][element.dataset.label];
+        if(value) element.setAttribute('aria-label', value);
+      });
+      const search = document.getElementById('filterUser');
+      if(search) search.placeholder = translations[lang].searchColleague;
       const holidayName = document.getElementById('holidayName'); if(holidayName) holidayName.placeholder = translations[lang].addHoliday;
       const filterType = document.getElementById('filterType');
       if(filterType && filterType.options.length>=4){
@@ -504,7 +587,7 @@
         filterType.options[2].textContent = translations[lang].home;
         filterType.options[3].textContent = translations[lang].vacation;
       }
-      const filterUser = document.getElementById('filterUser'); if(filterUser) filterUser.placeholder = translations[lang].userFilter;
+      const filterUser = document.getElementById('filterUser'); if(filterUser) filterUser.placeholder = translations[lang].searchColleague;
       const filterBtn = document.getElementById('filterBtn'); if(filterBtn) filterBtn.title = translations[lang].filter;
       const resetFilterBtn = document.getElementById('resetFilterBtn'); if(resetFilterBtn) resetFilterBtn.title = translations[lang].resetFilters;
   const toggleCustomHolidaysSec = document.getElementById('toggleCustomHolidaysSec'); if(toggleCustomHolidaysSec){ toggleCustomHolidaysSec.title = translations[lang].collapse; }
@@ -523,8 +606,8 @@
   const manualSaveBtn = document.getElementById('manualSaveBtn'); if(manualSaveBtn){ const lbl=manualSaveBtn.querySelector('.btn-label'); if(lbl) lbl.textContent = translations[lang].save; else manualSaveBtn.innerHTML = `<span class="material-icons">save</span> ${translations[lang].save}`; }
       // Settings modal labels
       const settingsBtn = document.getElementById('settingsBtn'); if(settingsBtn) settingsBtn.title = translations[lang].settings;
-      const exportCsvBtn = document.getElementById('exportCsvBtn'); if(exportCsvBtn) exportCsvBtn.title = translations[lang].exportCsv;
-  const exportIcsBtn = document.getElementById('exportIcsBtn'); if(exportIcsBtn) exportIcsBtn.title = translations[lang].exportOooIcs || translations[lang].exportIcs;
+      const exportCsvBtn = document.getElementById('exportCsvBtn'); if(exportCsvBtn){ exportCsvBtn.title = translations[lang].exportCsv; exportCsvBtn.setAttribute('aria-label', translations[lang].exportCsv); }
+  const exportIcsBtn = document.getElementById('exportIcsBtn'); if(exportIcsBtn){ const label = translations[lang].exportOooIcs || translations[lang].exportIcs; exportIcsBtn.title = label; exportIcsBtn.setAttribute('aria-label', label); }
   // Rail quick actions (sidebar collapsed)
   const railExpandBtn = document.getElementById('railExpandBtn'); if(railExpandBtn) railExpandBtn.title = translations[lang].expandSidebar;
   // Collapsed rail contains only the Expand control
@@ -560,7 +643,6 @@
       const settingsTitle = document.getElementById('settingsTitle'); if(settingsTitle) settingsTitle.textContent = translations[lang].settingsTitle;
       const labelMaxHomeDays = document.getElementById('labelMaxHomeDays'); if(labelMaxHomeDays) labelMaxHomeDays.textContent = translations[lang].maxHomeDays;
       const labelDateFormat = document.getElementById('labelDateFormat'); if(labelDateFormat) labelDateFormat.textContent = translations[lang].dateFormat;
-  const labelMaxSeats = document.getElementById('labelMaxSeats'); if(labelMaxSeats) labelMaxSeats.textContent = translations[lang].maxSeats;
       const labelAutoSave = document.getElementById('labelAutoSave'); if(labelAutoSave){ const cb=labelAutoSave.querySelector('input'); labelAutoSave.innerHTML=''; if(cb) labelAutoSave.appendChild(cb); labelAutoSave.append(' '+translations[lang].autoSave); }
       const labelSelectionMode = document.getElementById('labelSelectionMode'); if(labelSelectionMode) labelSelectionMode.textContent = translations[lang].selectionMode;
       const selectionModeSelect = document.getElementById('selectionModeSelect'); if(selectionModeSelect && selectionModeSelect.options.length>=2){ selectionModeSelect.options[0].textContent = translations[lang].selectionCycle; selectionModeSelect.options[1].textContent = translations[lang].selectionDropdown; }

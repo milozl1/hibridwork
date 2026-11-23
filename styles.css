@@ -234,23 +234,6 @@ body.dark-mode .day.remote-work {
   color: #23283a !important;
 }
 
-/* Tooltip modern pentru sărbători */
-.day[data-tooltip]:hover::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  background: #222;
-  color: #fff;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 13px;
-  z-index: 10;
-  left: 50%;
-  top: 110%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 /* Evidențiere zi curentă */
 .day.today {
   border: 2px solid #ff9800 !important;

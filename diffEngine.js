@@ -1,7 +1,7 @@
 // diffEngine.js - responsible for building calendar model + diffing (Sprint A)
 (function(){
   function buildModel(opts){
-  const { date, savedSelections, filteredSelections, holidays, customHolidays, currentLang, selectionMode, teamView, filter, t, isWeekend, dateStr, getUserDisplayName, getUserInitials } = opts;
+  const { date, savedSelections, filteredSelections, allSelections, holidays, customHolidays, currentLang, selectionMode, teamView, filter, isWeekend, dateStr } = opts;
     const year = date.getFullYear();
     const month = date.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -19,7 +19,8 @@
         }
       }
   const membershipKey = usersAtOffice.length ? usersAtOffice.slice().sort().join('|') : '';
-  model.days.push({ d, idx:d-1, weekend, holiday: !!holidayName, holidayName, value: selValue, usersAtOfficeCount: usersAtOffice.length, usersAtOffice, membershipKey });
+  const occupiedCount = teamView && !weekend && !holidayName ? window.officePlan.countOffice(allSelections, d) : 0;
+  model.days.push({ d, idx:d-1, weekend, holiday: !!holidayName, holidayName, value: selValue, usersAtOfficeCount: usersAtOffice.length, usersAtOffice, membershipKey, occupiedCount });
     }
     return model;
   }
@@ -39,7 +40,7 @@
       if(!prev) { changes.push(d); return; }
       // For team view track differences in usersAtOfficeCount (affects badge + classes)
       if(nextModel.teamView){
-        if(prev.usersAtOfficeCount !== d.usersAtOfficeCount || prev.membershipKey !== d.membershipKey){ changes.push(d); return; }
+        if(prev.usersAtOfficeCount !== d.usersAtOfficeCount || prev.membershipKey !== d.membershipKey || prev.occupiedCount !== d.occupiedCount){ changes.push(d); return; }
       } else {
         if(prev.value !== d.value || prev.holiday!==d.holiday){ changes.push(d); return; }
       }
@@ -53,6 +54,36 @@
       const cell = rootEl.querySelector(`.day[data-idx='${day.idx}']`);
       if(!cell) return;
       if(model.teamView){
+        if(day.holiday && day.holidayName){
+          cell.dataset.state = 'holiday';
+          cell.classList.add('legal-holiday');
+          cell.dataset.holiday = day.holidayName;
+          let holidayTag = cell.querySelector('.holiday-office-label');
+          if(!holidayTag){
+            holidayTag = document.createElement('span');
+            holidayTag.className = 'holiday-office-label';
+            holidayTag.textContent = t('holiday');
+            cell.appendChild(holidayTag);
+          }
+          let context = cell.querySelector('.holiday-context-label');
+          if(!context){
+            context = document.createElement('span');
+            context.className = 'holiday-context-label';
+            context.textContent = t('holidayExcluded');
+            cell.appendChild(context);
+          }
+          let name = cell.querySelector('.holiday-name-label');
+          if(!name){
+            name = document.createElement('span');
+            name.className = 'holiday-name-label';
+            name.textContent = day.holidayName;
+            name.title = day.holidayName;
+            cell.appendChild(name);
+          } else {
+            name.textContent = day.holidayName;
+            name.title = day.holidayName;
+          }
+        }
         // Ensure presence badge exists/updated and reflects density level based on filtered users count
         let badge = cell.querySelector('.presence-badge');
         if(day.usersAtOfficeCount > 0){
@@ -86,7 +117,7 @@
         }
         // Rebuild avatars safely
         teamWrap.innerHTML = '';
-        (day.usersAtOffice||[]).forEach(u=>{
+        (day.usersAtOffice||[]).slice(0, 2).forEach(u=>{
           const displayName = (helpers.getUserDisplayName? helpers.getUserDisplayName(u) : u);
           const initials = (helpers.getUserInitials? helpers.getUserInitials(u) : (u[0]||'?').toUpperCase());
           const span = document.createElement('span');
@@ -104,6 +135,13 @@
           span.onmouseleave = ()=>{ const tip=document.getElementById('bulinaTip'); if(tip) tip.remove(); };
           teamWrap.appendChild(span);
         });
+        if((day.usersAtOffice||[]).length > 2){
+          const more = document.createElement('span');
+          more.className = 'avatar-more';
+          more.textContent = `+${day.usersAtOffice.length - 2}`;
+          more.title = day.usersAtOffice.slice(2).map(u => helpers.getUserDisplayName?.(u) || u).join(', ');
+          teamWrap.appendChild(more);
+        }
 
         // Update capacity meter
         let meter = cell.querySelector('.capacity-meter');
@@ -113,8 +151,8 @@
           const bar = document.createElement('div'); bar.className = 'capacity-bar'; meter.appendChild(bar);
           cell.appendChild(meter);
         }
-  const MAX_SEATS = (helpers && helpers.maxSeats) ? helpers.maxSeats : 35;
-        const used = day.usersAtOfficeCount || 0;
+  const MAX_SEATS = helpers.maxSeats;
+        const used = day.occupiedCount;
         const pct = Math.min(100, Math.round((used / MAX_SEATS) * 100));
         let capLevel = 'low'; if(pct >= 75) capLevel = 'high'; else if(pct >= 40) capLevel = 'mid';
         meter.setAttribute('data-level', capLevel);
@@ -141,14 +179,6 @@
           document.body.appendChild(popup);
           const closeBtn = document.getElementById('closeDayUsersPopup'); if(closeBtn) closeBtn.onclick = ()=> popup.remove();
           setTimeout(()=>{ document.addEventListener('mousedown', function handler(ev){ if(!popup.contains(ev.target)){ popup.remove(); document.removeEventListener('mousedown', handler);} });},10);
-          // Update capacity legend current bar/label (if present)
-          const wrap = document.getElementById('capacityLegend');
-          if(wrap){
-            const bar = wrap.querySelector('.cap-legend-current-bar span');
-            const lbl = wrap.querySelector('.cap-legend-current-label');
-            if(bar) bar.style.width = pct + '%';
-            if(lbl) lbl.textContent = `${used}/${MAX_SEATS} (${pct}%)`;
-          }
         };
       } else {
         applyVisualState(cell, day.value);

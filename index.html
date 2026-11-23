@@ -1,139 +1,200 @@
 <!DOCTYPE html>
 <html lang="ro">
 <head>
-  <meta charset="UTF-8" />
-  <title>Calendar Office Hibrid</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hybrid Office Planner</title>
   <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAMAAABhv6PzAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAA21BMVEUAAAA/Pz9NTU1DQ0NPT0+AgIBgYGB7e3uSkpKioqK+vr7p6enc3Ny+vr7GxsbT09Pj4+P5+fnPz8/Y2Njg4OC/v7/ExMSsrKzX19fFxcW/v7+jo6PZ2dnl5eXQ0NDIyMjh4eHc3Ny5ubm1tbW/v7/Dw8PIyMjn5+fX19ff3994eHjAwMDU1NTV1dXq6uqrq6u+vr7Q0NDe3t7W1tbp6ens7OzU1NRFRUWoqKimpqaUlJTs7Oz///9yNqfJAAAAKXRSTlMAECAv0Nv3+vr59vTu6+fd1trPwry2rZ2Pg3ptZFJMREA3Jx8VBw4K+fl3YFwAAABYSURBVHicBcEJFoJQFADQGztnZpKZ2f//syQFZZW6X+gQ8D3nCkX1mA1mO3pWhwshkDkrt8Q3PbQOHImUJPVb8r/Bon5FCw4TjQkoOJxg7OgUguvxdc8u3d9P4AM8UQXUfHTa7AAAAAElFTkSuQmCC" />
-  <!-- Phase 1: Design tokens -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="layout-v2.css">
 </head>
 <body>
-    <div class="container">
-      <header id="mainHeader">
-        <div class="header-row">
-          <div class="header-left">
-            <button id="toggleThemeBtn" class="icon-btn" title="Comută temă întunecată"><span class="material-icons">dark_mode</span></button>
-          </div>
-          <div class="header-center">
-            <button id="prevBtn" class="nav-btn" title="Luna anterioară"><span class="material-icons">chevron_left</span></button>
-            <h2 id="monthTitle"></h2>
-            <button id="nextBtn" class="nav-btn" title="Luna următoare"><span class="material-icons">chevron_right</span></button>
-          </div>
-          <div class="header-right">
-            <button id="langBtn" class="icon-btn" title="Change language"></button>
-            <button id="settingsBtn" class="icon-btn" title="Setări" aria-label="Setări"><span class="material-icons">settings</span></button>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="app-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" role="presentation">
+            <path d="M6 3.75v3M18 3.75v3M4.5 9.25h15M6.25 5.25h11.5a2 2 0 0 1 2 2v11.5h-15.5v-11.5a2 2 0 0 1 2-2Z"/>
+            <path d="M8 12h2.25v2.25H8zM13.75 12H16v2.25h-2.25zM8 16h2.25v2.25H8zM13.75 16H16v2.25h-2.25z"/>
+          </svg>
+        </span>
+        <span>Hybrid Office<span class="brand-planner"> Planner</span></span>
+      </div>
+      <div class="header-actions">
+        <button id="collapseSidebarBtn" class="icon-btn" type="button" aria-controls="plannerSidebar" aria-expanded="false" title="Opțiuni calendar">
+          <span class="ui-symbol" aria-hidden="true">☷</span>
+        </button>
+        <button id="toggleThemeBtn" class="icon-btn" type="button" title="Temă întunecată"><span class="ui-symbol" aria-hidden="true">◐</span></button>
+        <button id="langBtn" class="icon-btn language-btn" type="button" title="Switch to English">RO</button>
+        <button id="settingsBtn" class="icon-btn" type="button" title="Setări"><span class="ui-symbol" aria-hidden="true">⚙</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="main-content sidebar-closed">
+    <aside class="sidebar" id="plannerSidebar">
+      <details class="sidebar-section" id="filterTools" open>
+        <summary><span class="ui-symbol" aria-hidden="true">⌕</span><span data-text="filterCalendar">Filtrare calendar</span></summary>
+        <div class="sidebar-fields">
+          <label for="filterType" data-text="dayType">Tip de zi</label>
+          <select id="filterType">
+            <option value="">Toate tipurile</option>
+            <option value="office">Office</option>
+            <option value="home">Home</option>
+            <option value="vacation">Vacanță</option>
+          </select>
+          <label for="filterUser" data-text="colleague">Coleg</label>
+          <input id="filterUser" type="text" list="userListOptions" placeholder="Caută un coleg">
+          <datalist id="userListOptions"></datalist>
+          <div class="sidebar-actions">
+            <button type="button" id="filterBtn" data-text="filter">Filtrează</button>
+            <button type="button" id="resetFilterBtn" class="icon-btn" title="Resetează filtrele"><span class="ui-symbol" aria-hidden="true">↺</span></button>
           </div>
         </div>
-      </header>
-      <main class="main-content">
-        <aside class="sidebar">
-          <div class="sidebar-section">
-            <div class="section-title-row">
-              <h3 class="sidebar-title">Vizualizare</h3>
-              <button id="collapseSidebarBtn" class="icon-btn section-toggle" title="Restrânge bara laterală" aria-expanded="true"><span class="material-icons">chevron_left</span></button>
-            </div>
-            <button id="toggleTeamViewBtn" class="icon-btn" title="Comută vizualizare echipă/personală" aria-label="Comută vizualizare echipă/personală" style="margin-bottom:18px;"><span class="material-icons" id="teamViewIcon">groups</span></button>
+      </details>
+      <details class="sidebar-section">
+        <summary><span class="ui-symbol" aria-hidden="true">□</span><span data-text="customHolidays">Sărbători personalizate</span></summary>
+        <div class="sidebar-fields">
+          <label for="holidayDate" data-text="dateLabel">Dată</label>
+          <input type="date" id="holidayDate">
+          <label for="holidayName" data-text="addHoliday">Nume sărbătoare</label>
+          <input type="text" id="holidayName">
+          <div class="sidebar-actions">
+            <button type="button" id="addHolidayBtn" data-text="add">Adaugă</button>
+            <button type="button" id="clearHolidaysBtn" class="icon-btn" title="Șterge toate sărbătorile"><span class="ui-symbol" aria-hidden="true">×</span></button>
           </div>
-          <div class="sidebar-section">
-            <div class="section-title-row">
-              <h3 class="sidebar-title">Sărbători personalizate</h3>
-            </div>
-            <div class="section-card" id="customHolidaysCard">
-              <input type="date" id="holidayDate">
-              <input type="text" id="holidayName" placeholder="Nume sărbătoare">
-              <button id="addHolidayBtn" title="Adaugă sărbătoare"><span class="material-icons">add</span></button>
-              <button id="clearHolidaysBtn" class="icon-btn" title="Șterge toate sărbătorile"><span class="material-icons">delete_sweep</span></button>
-              <div id="customHolidaysList"></div>
-            </div>
-          </div>
-          <div class="sidebar-section">
-            <div class="section-title-row">
-              <h3 class="sidebar-title">Filtrare calendar</h3>
-            </div>
-            <div class="section-card" id="filterCard">
-              <select id="filterType">
-                <option value="">Toate tipurile</option>
-                <option value="office">Office</option>
-                <option value="home">Home</option>
-                <option value="vacation">Vacanță</option>
-              </select>
-              <input id="filterUser" type="text" placeholder="Filtru utilizator (echipă)" list="userListOptions">
-              <datalist id="userListOptions"></datalist>
-              <button id="filterBtn" title="Filtrează"><span class="material-icons">filter_alt</span></button>
-              <button id="resetFilterBtn" title="Resetează filtrele"><span class="material-icons">restart_alt</span></button>
-            </div>
-          </div>
-        </aside>
-        <section class="calendar-section">
-          <div id="userProfile" class="profile-card"></div>
-          <div class="action-bar section-card ab-premium" role="toolbar" aria-label="Acțiuni calendar">
-            <div class="ab-group ab-left">
-              <button id="resetBtn" title="Resetează selecțiile pentru luna curentă">
-                <span class="material-icons">refresh</span>
-                <span class="btn-label">Resetare lună</span>
-              </button>
-              <button id="bulkOfficeBtn" title="Setează toate zilele ca Office">
-                <span class="material-icons">business</span>
-                <span class="btn-label">Toate Office</span>
-              </button>
-              <button id="bulkHomeBtn" title="Setează toate zilele ca Home">
-                <span class="material-icons">home</span>
-                <span class="btn-label">Toate Home</span>
-              </button>
-            </div>
-            <span class="ab-divider" aria-hidden="true"></span>
-            <div class="ab-group ab-right">
-              <button id="massModeToggleBtn" title="Selectare multiplă (inactive)">
-                <span class="material-icons">select_all</span>
-                <span class="btn-label">Multi-select</span>
-              </button>
-              <button id="keyboardHelpBtn" class="icon-btn ab-ghost" title="Ajutor tastatură" aria-haspopup="dialog" aria-controls="keyboardHelpPopover"><span class="material-icons">help_outline</span></button>
-              <button id="exportCsvBtn" title="Exportă CSV" class="icon-btn ab-ghost"><span class="material-icons">table_view</span></button>
-              <button id="exportIcsBtn" title="Exportă iCalendar (.ics)" class="icon-btn ab-ghost"><span class="material-icons">event</span></button>
-              <button id="manualSaveBtn" title="Salvează acum" style="display:none;">
-                <span class="material-icons">save</span>
-                <span class="btn-label">Save</span>
-              </button>
-            </div>
-          </div>
-          <div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Calendar hibrid"></div>
-          <div id="selectionModeHint" class="selection-mode-hint"></div>
-          <div id="autosaveStatus" class="autosave-status" aria-live="polite"></div>
-          <button id="retrySaveBtn" class="retry-btn" style="display:none;margin:4px 6px 0 6px;align-self:flex-start;">
-            <span class="material-icons" style="font-size:16px;">refresh</span>
-          </button>
-          <div id="calendarLive" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
-          <!-- Help / User Guide Modal -->
-          <div id="helpModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-            <div class="modal-content help-content">
-              <div class="modal-header">
-                <h3 id="helpTitle">Ghid de utilizare</h3>
-                <button id="closeHelpBtn" class="icon-btn" aria-label="Închide"><span class="material-icons">close</span></button>
+          <div id="customHolidaysList"></div>
+        </div>
+      </details>
+      <button id="keyboardHelpBtn" class="sidebar-help" type="button" aria-haspopup="dialog" aria-controls="helpModal">
+        <span class="ui-symbol" aria-hidden="true">?</span><span data-text="help.title">Ghid de utilizare</span>
+      </button>
+    </aside>
+
+    <div class="workspace">
+      <div class="workspace-heading">
+        <div>
+          <h1 data-text="calendarTitle">Calendar</h1>
+          <p data-text="calendarDescription">Planifică zilele la birou, de acasă și în concediu.</p>
+        </div>
+        <div class="calendar-views" role="group" data-label="view">
+          <button id="personalViewBtn" type="button" aria-pressed="true"><span class="ui-symbol" aria-hidden="true">●</span><span data-text="personalView">Personal</span></button>
+          <button id="toggleTeamViewBtn" type="button" aria-pressed="false"><span class="ui-symbol" aria-hidden="true">▦</span><span data-text="teamView">Echipă</span></button>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <section class="calendar-panel panel" aria-labelledby="monthTitle">
+          <div class="calendar-heading">
+            <h2 id="monthTitle" aria-live="polite"></h2>
+            <div class="month-actions">
+              <button id="todayBtn" type="button" data-text="today">Astăzi</button>
+              <div class="month-arrows">
+                <button id="prevBtn" type="button" class="icon-btn" data-title="previousMonth" title="Luna anterioară"><span class="ui-symbol" aria-hidden="true">‹</span></button>
+                <button id="nextBtn" type="button" class="icon-btn" data-title="nextMonth" title="Luna următoare"><span class="ui-symbol" aria-hidden="true">›</span></button>
               </div>
-              <div class="modal-body" id="helpBody"></div>
             </div>
           </div>
-          <div class="section-card">
-            <button id="statsBtn"><span class="material-icons">bar_chart</span> Statistici lunare</button>
-            <div id="statsContainer"></div>
+
+          <div class="action-bar" aria-label="Acțiuni calendar" data-label="calendarActions">
+            <div class="action-group" id="personalCalendarActions">
+              <button id="massModeToggleBtn" type="button" aria-pressed="false"><span class="ui-symbol" aria-hidden="true">▦</span><span data-text="selectDays">Selectare multiplă</span></button>
+              <button id="manualSaveBtn" class="primary-button" type="button" style="display:none"><span class="ui-symbol" aria-hidden="true">✓</span><span class="btn-label" data-text="save">Salvează</span></button>
+            </div>
+            <div class="calendar-menu" id="calendarMenu">
+              <div class="calendar-menu-items">
+                <button id="bulkOfficeBtn" type="button"><span class="ui-symbol" aria-hidden="true">▦</span><span class="btn-label" data-text="allOffice">Toate Office</span></button>
+                <button id="bulkHomeBtn" type="button"><span class="ui-symbol" aria-hidden="true">⌂</span><span class="btn-label" data-text="allHome">Toate Home</span></button>
+                <button id="resetBtn" type="button"><span class="ui-symbol" aria-hidden="true">↺</span><span class="btn-label" data-text="resetMonth">Resetare lună</span></button>
+                <button id="exportCsvBtn" class="export-icon-button" type="button" aria-label="Exportă CSV" title="Exportă CSV">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15v13h-15zM4.5 10h15M9.5 5.5v13M15 5.5v13"/></svg>
+                </button>
+                <button id="exportIcsBtn" class="export-icon-button" type="button" aria-label="Exportă Out of Office" title="Exportă Out of Office">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v3M18 3.5v3M4.5 6.5h15v13h-15zM4.5 10.5h15M8 14h3M8 17h5"/></svg>
+                </button>
+              </div>
+            </div>
           </div>
+          <div class="mass-selection" id="massSelectionBar" hidden>
+            <span id="massSelectionStatus" role="status"></span>
+            <button id="applyMassBtn" class="primary-button" type="button" data-text="editSelection" disabled>Editează selecția</button>
+          </div>
+          <div id="settingsSavedStatus" class="settings-saved-status" role="status"></div>
+          <div id="teamLegend" class="team-legend"></div>
+          <div id="calendarGrid" class="calendar-grid" role="grid" data-label="calendarTitle" aria-label="Calendar"></div>
+          <div class="calendar-legend" id="calendarLegend">
+            <span class="legend-key state-office"><span data-text="office">Office</span></span>
+            <span class="legend-key state-home"><span data-text="home">Home</span></span>
+            <span class="legend-key state-vacation"><span data-text="vacation">Vacanță</span></span>
+            <span class="legend-key state-holiday"><span data-text="holiday">Sărbătoare</span></span>
+          </div>
+          <div class="calendar-feedback">
+            <div id="selectionModeHint" class="selection-mode-hint"></div>
+            <div id="autosaveStatus" class="autosave-status" aria-live="polite"></div>
+            <button id="retrySaveBtn" class="icon-btn retry-btn" type="button" style="display:none" data-title="retrySave"><span class="ui-symbol" aria-hidden="true">↺</span></button>
+          </div>
+          <div id="calendarLive" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
         </section>
-      </main>
-  <!-- Professional Footer -->
-  <footer id="pageFooter" class="site-footer" role="contentinfo" aria-label="Footer"></footer>
+
+        <div class="planner-overview">
+          <section id="userProfile" class="profile-panel panel"></section>
+          <section class="office-plan panel" aria-labelledby="officePlanTitle">
+            <div class="office-plan-header">
+              <span class="panel-icon ui-symbol" aria-hidden="true">▦</span>
+              <h2 id="officePlanTitle"></h2>
+            </div>
+            <label class="office-plan-date"><span id="officePlanDateLabel"></span>
+              <select id="officePlanDay" aria-labelledby="officePlanDateLabel"></select>
+            </label>
+            <div class="office-plan-summary" aria-live="polite">
+              <strong id="officePlanCount"></strong>
+              <span id="officePlanStatus"></span>
+            </div>
+            <div class="office-plan-map">
+              <div class="office-plan-benches" id="officePlanBenches" aria-hidden="true"></div>
+              <div class="office-plan-windows">
+                <div class="office-plan-window-panes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              </div>
+            </div>
+            <div class="office-plan-legend" aria-hidden="true">
+              <span id="officePlanOccupied"></span><span id="officePlanFree"></span>
+            </div>
+            <p class="office-plan-note" id="officePlanNote"></p>
+          </section>
+          <div id="officeReqInfo" class="office-req-info" hidden></div>
+        </div>
+        <section class="stats-panel panel">
+          <button id="statsBtn" type="button" aria-expanded="false" aria-controls="statsContainer"><span class="panel-icon ui-symbol" aria-hidden="true">▥</span><span data-text="stats">Statistici lunare</span><span class="ui-symbol stats-chevron" aria-hidden="true">⌄</span></button>
+          <div id="statsContainer" hidden></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer id="pageFooter" class="site-footer"></footer>
+  <div id="helpModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-content help-content">
+      <div class="modal-header">
+        <h3 id="helpTitle">Ghid de utilizare</h3>
+        <button id="closeHelpBtn" class="icon-btn" type="button" data-title="close" title="Închide"><span class="ui-symbol" aria-hidden="true">×</span></button>
+      </div>
+      <div class="modal-body" id="helpBody"></div>
+    </div>
+  </div>
       <!-- Settings Modal -->
       <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-        <div class="modal-content">
+        <form class="modal-content" id="settingsForm">
           <div class="modal-header">
             <h3 id="settingsTitle">Setări</h3>
-            <button id="closeSettingsBtn" class="icon-btn" aria-label="Închide"><span class="material-icons">close</span></button>
+            <button id="closeSettingsBtn" type="button" class="icon-btn" aria-label="Închide"><span class="ui-symbol" aria-hidden="true">×</span></button>
           </div>
           <div class="modal-body">
             <label for="maxHomeDaysInput" id="labelMaxHomeDays">Zile maxime Home Office / lună</label>
-            <input type="number" id="maxHomeDaysInput" min="0" step="1" />
-            <label for="maxSeatsInput" id="labelMaxSeats">Locuri maxime (capacitate echipă)</label>
-            <input type="number" id="maxSeatsInput" min="1" step="1" />
+            <input type="number" id="maxHomeDaysInput" min="0" step="1" required aria-describedby="maxHomeDaysHint" />
+            <small id="maxHomeDaysHint"></small>
             <label for="localeDateFormatSelect" id="labelDateFormat">Format dată</label>
             <select id="localeDateFormatSelect">
               <option value="yyyy-mm-dd">YYYY-MM-DD</option>
@@ -147,25 +208,27 @@
             </select>
             <label id="labelAutoSave"><input type="checkbox" id="autoSaveToggle" checked /> Salvare automată (debounce)</label>
             <label id="labelShowOfficeReq"><input type="checkbox" id="showOfficeReqToggle" checked /> Necesar office ajustat vizibil</label>
-            <label id="labelAdaptiveDebounce"><input type="checkbox" id="adaptiveDebounceToggle" checked /> Debounce adaptiv</label>
-            <label for="baseDebounceInput" id="labelBaseDebounce">Debounce bază (ms)</label>
-            <input type="number" id="baseDebounceInput" min="50" step="50" />
-            <label for="minDebounceInput" id="labelMinDebounce">Debounce min (ms)</label>
-            <input type="number" id="minDebounceInput" min="50" step="50" />
-            <label for="maxDebounceInput" id="labelMaxDebounce">Debounce max (ms)</label>
-            <input type="number" id="maxDebounceInput" min="100" step="50" />
+            <details class="settings-advanced">
+              <summary id="settingsAdvancedLabel"></summary>
+              <label id="labelAdaptiveDebounce"><input type="checkbox" id="adaptiveDebounceToggle" checked /> Debounce adaptiv</label>
+              <label for="baseDebounceInput" id="labelBaseDebounce">Debounce bază (ms)</label>
+              <input type="number" id="baseDebounceInput" min="50" step="any" />
+              <label for="minDebounceInput" id="labelMinDebounce">Debounce min (ms)</label>
+              <input type="number" id="minDebounceInput" min="50" step="any" />
+              <label for="maxDebounceInput" id="labelMaxDebounce">Debounce max (ms)</label>
+              <input type="number" id="maxDebounceInput" min="100" step="any" />
+            </details>
           </div>
           <div class="modal-footer">
-            <button id="saveSettingsBtn">Salvează</button>
+            <span id="settingsError" role="alert"></span>
+            <button id="saveSettingsBtn" type="submit">Salvează</button>
           </div>
-        </div>
+        </form>
       </div>
       <!-- Loading Overlay -->
       <div id="loadingOverlay" class="loading-overlay hidden" aria-hidden="true">
         <div class="spinner"></div>
       </div>
-      <!-- Material Icons CDN -->
-      <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
       <!-- Firebase SDK -->
       <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
       <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -176,7 +239,7 @@
   <script src="calendarStore.js"></script>
   <script src="dataService.js"></script>
   <script src="diffEngine.js"></script>
+      <script src="officePlan.js"></script>
       <script src="script.js"></script>
-    </div>
-  </body>
+</body>
 </html>

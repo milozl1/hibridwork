@@ -76,7 +76,9 @@
       triggerDownload(`ooo_${year}_${month+1}.ics`, ics, 'text/calendar');
     });
   }
-  function buildMonthlyStats(dateObj, user, requiredOfficeBase, maxHomeDays){
+  let latestStatsRequest = 0;
+  function buildMonthlyStats(dateObj, user, maxHomeDays){
+    const request = ++latestStatsRequest;
     const cd = dateObj || getCurrentDate();
     const year = cd.getFullYear();
     const month = cd.getMonth();
@@ -95,9 +97,17 @@
       })();
       const endIdx = Math.min(daysInMonth-1, startIdx + 20);
       const prezentaPeZi = Array(daysInMonth).fill(0);
-      Object.values(allSelections).forEach(sel=>{ for(let i=0;i<daysInMonth;i++){ if(sel[i]==='office') prezentaPeZi[i]++; }});
+      const holidayIndexes = new Set();
+      for(let d=1; d<=daysInMonth; d++){
+        if(window.holidaysRO?.[`${year}-${pad(month+1)}-${pad(d)}`]) holidayIndexes.add(d-1);
+      }
+      Object.values(allSelections).forEach(sel=>{
+        for(let i=0;i<daysInMonth;i++){
+          if(!holidayIndexes.has(i) && sel[i]==='office') prezentaPeZi[i]++;
+        }
+      });
       const topZile = prezentaPeZi.map((v,i)=>({zi:i+1,v}))
-        .filter(z=> z.zi-1>=startIdx && z.zi-1<=endIdx)
+        .filter(z=> z.v>0 && z.zi-1>=startIdx && z.zi-1<=endIdx)
         .sort((a,b)=> b.v - a.v || a.zi - b.zi)
         .slice(0,3);
       const pragSocial = Math.max(2, Math.floor(Object.keys(allSelections).length/2));
@@ -106,18 +116,19 @@
         zileSociale = zileSociale.map(zi=>({zi, v: prezentaPeZi[zi-1]})).sort((a,b)=> b.v - a.v || a.zi - b.zi).slice(0,2).map(o=>o.zi);
       }
       window.dataService.loadUserMonth(user, year, month).then(mySel=>{
+        if(request!==latestStatsRequest || getCurrentDate()!==cd) return;
         let legalHolidaysWorkdays = 0; for(let d=1; d<=daysInMonth; d++){ const ds = `${year}-${pad(month+1)}-${pad(d)}`; const dateObj=new Date(year,month,d); if(dateObj.getDay()!==0 && dateObj.getDay()!==6 && window.holidaysRO && window.holidaysRO[ds]) legalHolidaysWorkdays++; }
         let zileOffice=0, zileHome=0, zileVac=0, ratariSocial=[];
         for(let i=0;i<daysInMonth;i++){
-          if(mySel[i]==='office'){ zileOffice++; }
-          if(mySel[i]==='home'){ zileHome++; }
-            if(mySel[i]==='vacation'){ zileVac++; }
-          if(i>=startIdx && i<=endIdx && prezentaPeZi[i]>=pragSocial && mySel[i]!=='office') ratariSocial.push(i+1);
+          if(!holidayIndexes.has(i) && mySel[i]==='office'){ zileOffice++; }
+          if(!holidayIndexes.has(i) && mySel[i]==='home'){ zileHome++; }
+          if(!holidayIndexes.has(i) && mySel[i]==='vacation'){ zileVac++; }
+          if(!holidayIndexes.has(i) && i>=startIdx && i<=endIdx && prezentaPeZi[i]>=pragSocial && mySel[i]!=='office') ratariSocial.push(i+1);
         }
     // Dynamic office requirement respects Max Home setting:
     // required = Working weekdays - Max Home - Vacation - Legal holidays (on workdays)
     let workingWeekdays = 0; for(let d=1; d<=daysInMonth; d++){ const dow=new Date(year,month,d).getDay(); if(dow!==0 && dow!==6) workingWeekdays++; }
-    const dynamicOfficeTarget = Math.max(0, workingWeekdays - maxHomeDays - zileVac - legalHolidaysWorkdays);
+    const dynamicOfficeTarget = window.officeTarget(workingWeekdays, maxHomeDays, zileVac, legalHolidaysWorkdays);
     const zileOfficeRamase = Math.max(0, dynamicOfficeTarget - zileOffice);
         const translations = window.translations[window.currentLang] || window.translations.ro;
         const sugestie = zileSociale.length ? `${translations.socialize} <b>${zileSociale.join(', ')}</b>.` : translations.noHighPresence;
@@ -131,7 +142,7 @@
           let pastWorkingDays = 0;
           for(let d=1; d<=Math.min(today.getDate(), daysInMonth); d++){
             const dow = new Date(year, month, d).getDay();
-            if(dow!==0 && dow!==6) pastWorkingDays++;
+            if(dow!==0 && dow!==6 && !holidayIndexes.has(d-1)) pastWorkingDays++;
           }
           if(pastWorkingDays>0){
             kpiPace = zileOffice / pastWorkingDays; // office days per working day
@@ -143,7 +154,7 @@
               let cnt=0, etaDay=null;
               for(let d=Math.min(today.getDate(), daysInMonth); d<=daysInMonth; d++){
                 const dow=new Date(year,month,d).getDay();
-                if(dow!==0 && dow!==6){ cnt++; }
+                if(dow!==0 && dow!==6 && !holidayIndexes.has(d-1)){ cnt++; }
                 if(cnt>=estWorkingDaysToGo){ etaDay=d; break; }
               }
               kpiEta = etaDay;
@@ -159,6 +170,7 @@
           const jsDow = new Date(year, month, d).getDay(); // 0=Sun..6=Sat
           const wd = (jsDow+6)%7; // 0=Mon..6=Sun
           const v = mySel[d-1];
+          if(holidayIndexes.has(d-1)) continue;
           if(v==='office') officeByWd[wd]++;
           else if(v==='home') homeByWd[wd]++;
           else if(v==='vacation') vacByWd[wd]++;
@@ -171,6 +183,7 @@
         for(let d=1; d<=daysInMonth; d++){
           const weekIdx = Math.floor((firstDowOffset + (d-1))/7);
           const v = mySel[d-1];
+          if(holidayIndexes.has(d-1)) continue;
           if(v==='office') officeByWk[weekIdx]++;
           else if(v==='home') homeByWk[weekIdx]++;
           else if(v==='vacation') vacByWk[weekIdx]++;
@@ -178,70 +191,70 @@
 
         // Build UI
         const homeLeft = Math.max(0, maxHomeDays - zileHome);
+        statsContainer.querySelectorAll('canvas').forEach(canvas=> Chart.getChart(canvas)?.destroy());
         statsContainer.innerHTML = `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;">
-            <div style="background:#f7f9fc;border-radius:12px;padding:10px 12px;">
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('adjustedShort')}</div>
-              <div style="font-size:22px;font-weight:700;">${kpiTarget}</div>
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('officeRequiredDynamicTip')}</div>
+          <div class="stats-dashboard">
+          <div class="stats-kpis">
+            <div class="stats-kpi">
+              <div class="stats-kpi-label">${window.t('adjustedShort')}</div>
+              <div class="stats-kpi-value">${kpiTarget}</div>
+              <div class="stats-kpi-note">${window.t('officeRequiredDynamicTip')}</div>
             </div>
-            <div style="background:#f7f9fc;border-radius:12px;padding:10px 12px;">
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('completed')}</div>
-              <div style="font-size:22px;font-weight:700;">${kpiCompleted}</div>
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('completedTip')}</div>
+            <div class="stats-kpi">
+              <div class="stats-kpi-label">${window.t('completed')}</div>
+              <div class="stats-kpi-value">${kpiCompleted}</div>
+              <div class="stats-kpi-note">${window.t('completedTip')}</div>
             </div>
-            <div style="background:#f7f9fc;border-radius:12px;padding:10px 12px;">
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('remaining')}</div>
-              <div style="font-size:22px;font-weight:700;">${kpiRemaining}</div>
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('remainingTip')}</div>
+            <div class="stats-kpi">
+              <div class="stats-kpi-label">${window.t('remaining')}</div>
+              <div class="stats-kpi-value">${kpiRemaining}</div>
+              <div class="stats-kpi-note">${window.t('remainingTip')}</div>
             </div>
-            <div style="background:#f7f9fc;border-radius:12px;padding:10px 12px;">
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('homeRemaining')}</div>
-              <div style="font-size:22px;font-weight:700;">${homeLeft} <span style="font-size:12px;color:#5b5f7a;">${window.t('daysHomeOf')} ${maxHomeDays}</span></div>
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('homeDaysRemainingTip')}</div>
+            <div class="stats-kpi">
+              <div class="stats-kpi-label">${window.t('homeRemaining')}</div>
+              <div class="stats-kpi-value">${homeLeft}<small> ${window.t('daysHomeOf')} ${maxHomeDays}</small></div>
+              <div class="stats-kpi-note">${window.t('homeDaysRemainingTip')}</div>
             </div>
-            <div style="background:#f7f9fc;border-radius:12px;padding:10px 12px;">
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('pace')}</div>
-              <div style="font-size:22px;font-weight:700;">${kpiPace!=null? kpiPace.toFixed(2): '—'}<span style="font-size:12px;color:#5b5f7a;">${kpiPace!=null? window.t('paceUnit'): ''}</span></div>
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('paceTip')}</div>
-            </div>
-            <div style="background:#f7f9fc;border-radius:12px;padding:10px 12px;">
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('etaLabel')}</div>
-              <div style="font-size:22px;font-weight:700;">${kpiEta? kpiEta : '—'}</div>
-              <div style="font-size:12px;color:#5b5f7a;">${window.t('etaTip')}</div>
+            <div class="stats-kpi">
+              <div class="stats-kpi-label">${window.t('etaLabel')}</div>
+              <div class="stats-kpi-value">${kpiEta? kpiEta : '—'}</div>
+              <div class="stats-kpi-note">${window.t('etaTip')}</div>
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
-            <div style="background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px #0000000f;">
-              <div style="font-weight:600;margin-bottom:8px;">${window.t('distribution')}</div>
-              <canvas id="statsDonut" height="170"></canvas>
+          <div class="stats-charts">
+            <div class="stats-chart stats-chart-donut">
+              <div class="stats-chart-title">${window.t('distribution')}</div>
+              <div class="stats-chart-canvas"><canvas id="statsDonut"></canvas></div>
             </div>
-            <div style="background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px #0000000f;">
-              <div style="font-weight:600;margin-bottom:8px;">${window.t('distribution')} • ${window.t('week')||'Week'}</div>
-              <canvas id="statsWeekday" height="170"></canvas>
+            <div class="stats-chart">
+              <div class="stats-chart-title">${window.t('distribution')} • ${window.t('week')||'Week'}</div>
+              <div class="stats-chart-canvas"><canvas id="statsWeekday"></canvas></div>
             </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px;">
-            <div style="background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px #0000000f;">
-              <div style="font-weight:600;margin-bottom:8px;">${window.t('distribution')} • ${(window.currentLang==='ro'?'Săptămâni':'Weeks')}</div>
-              <canvas id="statsWeekly" height="170"></canvas>
+            <div class="stats-chart">
+              <div class="stats-chart-title">${window.t('distribution')} • ${(window.currentLang==='ro'?'Săptămâni':'Weeks')}</div>
+              <div class="stats-chart-canvas"><canvas id="statsWeekly"></canvas></div>
             </div>
-            <div style="background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px #0000000f;">
-              <div style="font-weight:600;margin-bottom:8px;">${window.t('advancedDetails')}</div>
-              <div id="insightsCard" style="font-size:14px;line-height:1.5;"></div>
+            <div class="stats-chart stats-insights">
+              <div class="stats-chart-title">${window.t('advancedDetails')}</div>
+              <div id="insightsCard"></div>
             </div>
           </div>
 
-          <div style="margin-top:12px;font-size:15px;">
+          <details class="stats-social">
+          <summary>${window.t('socialSuggestion')}</summary>
+          <div class="stats-social-content">
             <b>${translations.top3Presence}</b><br>
             <ul style='margin:4px 0 10px 18px;'>
               ${topZile.map(z=>`<li>${translations.day} ${z.zi}: <b>${z.v}</b> ${translations.colleagues}${mySel[z.zi-1]==='office'? ` <span style='color:green'>(${translations.present})</span>` : ` <span style='color:#888'>(${translations.absent})</span>`}</li>`).join('')}
             </ul>
             <b>${translations.highPresenceDays}</b> ${ratariSocial.length ? ratariSocial.join(', ') : translations.none}<br>
             <b>${translations.socialSuggestion}</b> ${sugestie}<br>
+          </div>
+          </details>
           </div>`;
+        statsContainer.hidden = false;
+        document.getElementById('statsBtn')?.setAttribute('aria-expanded', 'true');
 
         // Donut chart
         const donutCtx = document.getElementById('statsDonut').getContext('2d');
@@ -251,11 +264,11 @@
             labels:[window.t('office'), window.t('home'), window.t('vacation')],
             datasets:[{
               data:[zileOffice, zileHome, zileVac],
-              backgroundColor:['#6366f1','#10b981','#f59e0b'],
+              backgroundColor:['#6366f1','#f59e0b','#16a34a'],
               borderWidth:0
             }]
           },
-          options:{ plugins:{ legend:{ position:'bottom' } }, cutout:'60%'}
+          options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, boxHeight:10, padding:10 } } }, cutout:'68%'}
         });
 
         // Weekday stacked bar
@@ -266,12 +279,14 @@
             labels: weekdayLabels,
             datasets:[
               { label: window.t('office'), data: officeByWd, backgroundColor:'#6366f1', stack:'stack1', borderRadius:6 },
-              { label: window.t('home'), data: homeByWd, backgroundColor:'#10b981', stack:'stack1', borderRadius:6 },
-              { label: window.t('vacation'), data: vacByWd, backgroundColor:'#f59e0b', stack:'stack1', borderRadius:6 }
+              { label: window.t('home'), data: homeByWd, backgroundColor:'#f59e0b', stack:'stack1', borderRadius:6 },
+              { label: window.t('vacation'), data: vacByWd, backgroundColor:'#16a34a', stack:'stack1', borderRadius:6 }
             ]
           },
           options:{
-            plugins:{ legend:{ position:'bottom' } },
+            responsive:true,
+            maintainAspectRatio:false,
+            plugins:{ legend:{ position:'bottom', labels:{ boxWidth:8, boxHeight:8, padding:8 } } },
             scales:{ x:{ stacked:true }, y:{ stacked:true, beginAtZero:true, ticks:{ precision:0 } } }
           }
         });
@@ -285,11 +300,11 @@
             labels: weekLabels,
             datasets:[
               { label: window.t('office'), data: officeByWk, backgroundColor:'#6366f1', stack:'wk', borderRadius:6 },
-              { label: window.t('home'), data: homeByWk, backgroundColor:'#10b981', stack:'wk', borderRadius:6 },
-              { label: window.t('vacation'), data: vacByWk, backgroundColor:'#f59e0b', stack:'wk', borderRadius:6 }
+              { label: window.t('home'), data: homeByWk, backgroundColor:'#f59e0b', stack:'wk', borderRadius:6 },
+              { label: window.t('vacation'), data: vacByWk, backgroundColor:'#16a34a', stack:'wk', borderRadius:6 }
             ]
           },
-          options:{ plugins:{ legend:{ position:'bottom' } }, scales:{ x:{ stacked:true }, y:{ stacked:true, beginAtZero:true, ticks:{ precision:0 } } } }
+          options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:8, boxHeight:8, padding:8 } } }, scales:{ x:{ stacked:true }, y:{ stacked:true, beginAtZero:true, ticks:{ precision:0 } } } }
         });
 
         // Insights (alerts & recommendations)
@@ -307,10 +322,10 @@
           let remWD = 0;
           if(today.getFullYear()===year && today.getMonth()===month){
             for(let d=Math.min(today.getDate(), daysInMonth); d<=daysInMonth; d++){
-              const dow=new Date(year,month,d).getDay(); if(dow!==0 && dow!==6) remWD++;
+              const dow=new Date(year,month,d).getDay(); if(dow!==0 && dow!==6 && !holidayIndexes.has(d-1)) remWD++;
             }
           } else {
-            for(let d=1; d<=daysInMonth; d++){ const dow=new Date(year,month,d).getDay(); if(dow!==0 && dow!==6) remWD++; }
+            for(let d=1; d<=daysInMonth; d++){ const dow=new Date(year,month,d).getDay(); if(dow!==0 && dow!==6 && !holidayIndexes.has(d-1)) remWD++; }
           }
           const canDoAtPace = Math.floor(kpiPace * remWD);
           const shortfall = Math.max(0, kpiRemaining - canDoAtPace);

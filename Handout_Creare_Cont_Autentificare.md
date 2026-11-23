@@ -1,6 +1,12 @@
 
 ---
 
+## Planul biroului și limita Home
+
+- În panoul **Planul biroului**, alege data din listă sau apasă pe o zi din calendar. Cele 32 de locuri sunt dispuse în patru bancuri, unul sub altul, cu câte patru locuri față în față și geamurile marcate pe dreapta. Scaunele colorate reprezintă prezența planificată, nu locuri rezervate sau alocate.
+- Dacă prezența depășește 32 de persoane, panoul afișează câte sunt peste capacitate. Filtrele de calendar nu reduc ocuparea afișată.
+- În **Setări**, poți modifica limita lunară Home, inclusiv la `0`. După salvare, profilul și statisticile folosesc noua valoare. Limita se salvează în contul utilizatorului și se sincronizează între dispozitive.
+
 ## Statistici lunare
 
 Aplicația oferă o secțiune de statistici pentru a-ți analiza prezența și a lua decizii mai bune privind planificarea lunii.

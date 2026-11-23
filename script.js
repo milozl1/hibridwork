@@ -30,9 +30,10 @@ const exportIcsBtn = document.getElementById("exportIcsBtn");
 const settingsBtn = document.getElementById("settingsBtn");
 const settingsModal = document.getElementById("settingsModal");
 const closeSettingsBtn = document.getElementById("closeSettingsBtn");
-const saveSettingsBtn = document.getElementById("saveSettingsBtn");
 const maxHomeDaysInput = document.getElementById("maxHomeDaysInput");
-const maxSeatsInput = document.getElementById('maxSeatsInput');
+const settingsForm = document.getElementById('settingsForm');
+const settingsError = document.getElementById('settingsError');
+const settingsSavedStatus = document.getElementById('settingsSavedStatus');
 const localeDateFormatSelect = document.getElementById("localeDateFormatSelect");
 const autoSaveToggle = document.getElementById("autoSaveToggle");
 // New advanced settings inputs
@@ -45,51 +46,40 @@ const loadingOverlay = document.getElementById("loadingOverlay");
 const teamView = { checked: false };
 const massModeToggleBtn = document.getElementById('massModeToggleBtn');
 const selectionModeSelect = document.getElementById('selectionModeSelect');
+const mainContent = document.querySelector('.main-content');
+const personalViewBtn = document.getElementById('personalViewBtn');
+const todayBtn = document.getElementById('todayBtn');
+const massSelectionBar = document.getElementById('massSelectionBar');
+const massSelectionStatus = document.getElementById('massSelectionStatus');
+const applyMassBtn = document.getElementById('applyMassBtn');
 // Explicit global user holder to avoid implicit global usage
 let user = null;
 // Reactivare buton comutare vizualizare echipă/personală
-if(toggleTeamViewBtn){
-  toggleTeamViewBtn.addEventListener('click', async ()=>{
-    teamView.checked = !teamView.checked;
-    // Resetăm snapshot ca să forțăm rebuild complet (mai ales când intrăm în team view)
-    calendarState = null;
-    const cd = getCurrentDate();
-    await generateCalendar(cd);
-    const icon = document.getElementById('teamViewIcon');
-    if(teamView.checked){
-      if(icon) icon.textContent = 'person';
-      toggleTeamViewBtn.title = translations[currentLang].switchToPersonal || 'Personal';
-    } else {
-      if(icon) icon.textContent = 'groups';
-      toggleTeamViewBtn.title = translations[currentLang].switchToTeam || 'Team';
-    }
-  });
+async function setCalendarView(showTeam){
+  teamView.checked = showTeam;
+  calendarState = null;
+  personalViewBtn?.setAttribute('aria-pressed', String(!showTeam));
+  toggleTeamViewBtn?.setAttribute('aria-pressed', String(showTeam));
+  document.body.classList.toggle('team-view-active', showTeam);
+  await generateCalendar(getCurrentDate());
 }
+toggleTeamViewBtn?.addEventListener('click', () => setCalendarView(!teamView.checked));
+personalViewBtn?.addEventListener('click', () => setCalendarView(false));
 // Sidebar collapse/expand
 const sidebarEl = document.querySelector('.sidebar');
 if(sidebarEl){
-  const collapsedPref = localStorage.getItem('calendar-sidebar-collapsed')==='1';
-  if(collapsedPref){
-    sidebarEl.classList.add('sidebar--collapsed');
-    if(collapseSidebarBtn){ collapseSidebarBtn.setAttribute('aria-expanded','false'); const icon=collapseSidebarBtn.querySelector('.material-icons'); if(icon) icon.textContent='chevron_right'; }
-    // Build rail actions on start if collapsed
-    ensureRailQuickActions();
-    updateRailTitles();
-  }
+  const wasOpen = localStorage.getItem('calendar-sidebar-open')==='1';
+  mainContent.classList.toggle('sidebar-closed', !wasOpen);
+  mainContent.classList.toggle('sidebar-open', wasOpen);
+  collapseSidebarBtn?.setAttribute('aria-expanded', String(wasOpen));
 }
-if(collapseSidebarBtn && sidebarEl){
-  collapseSidebarBtn.addEventListener('click', ()=>{
-    const isCollapsed = sidebarEl.classList.toggle('sidebar--collapsed');
-    localStorage.setItem('calendar-sidebar-collapsed', isCollapsed? '1':'0');
-    collapseSidebarBtn.setAttribute('aria-expanded', (!isCollapsed).toString());
-    const icon = collapseSidebarBtn.querySelector('.material-icons'); if(icon) icon.textContent = isCollapsed? 'chevron_right':'chevron_left';
-    // Update tooltip text according to language
-    if(typeof window.setLang === 'function'){ setLang(currentLang); }
-    // Ensure rail quick actions exist only in collapsed mode
-    ensureRailQuickActions();
-    updateRailTitles();
-  });
-}
+collapseSidebarBtn?.addEventListener('click', ()=>{
+  const isOpen = mainContent.classList.toggle('sidebar-open');
+  mainContent.classList.toggle('sidebar-closed', !isOpen);
+  localStorage.setItem('calendar-sidebar-open', isOpen ? '1':'0');
+  collapseSidebarBtn.setAttribute('aria-expanded', String(isOpen));
+  if(isOpen) document.getElementById('filterType')?.focus();
+});
 // Sidebar rail quick actions (Filter/Reset) visible only in collapsed mode
 function ensureRailQuickActions(){
   if(!sidebarEl) return;
@@ -146,6 +136,14 @@ if(nextBtn){
     calendarState = null; await generateCalendar(nd);
   });
 }
+todayBtn?.addEventListener('click', async ()=>{
+  const today = new Date();
+  const next = new Date(today.getFullYear(), today.getMonth(), 1);
+  window.calendarStore.setCurrentDate(next);
+  calendarState = null;
+  await generateCalendar(next);
+  window.officePlan.selectDay(today.getDate());
+});
 // Help modal elements (user guide)
 const keyboardHelpBtn = document.getElementById('keyboardHelpBtn');
 const helpModal = document.getElementById('helpModal');
@@ -251,10 +249,10 @@ function renderFooter(){
         <span class="name">${L.footerBrand || 'Hybrid Office Planner'}</span>
       </div>
       <div class="links" role="navigation" aria-label="Footer actions">
-        <button id="ftHelpBtn" class="icon-btn" title="${(L.help&&L.help.title)||L.footerLinks?.help||'Help'}"><span class="material-icons">help_outline</span></button>
-        <button id="ftCsvBtn" class="icon-btn" title="${L.footerLinks?.csv || L.exportCsv}"><span class="material-icons">table_view</span></button>
-        <button id="ftIcsBtn" class="icon-btn" title="${L.footerLinks?.ics || (L.exportOooIcs||L.exportIcs)}"><span class="material-icons">event</span></button>
-        <button id="ftSettingsBtn" class="icon-btn" title="${L.footerLinks?.settings || L.settings}"><span class="material-icons">settings</span></button>
+        <button id="ftHelpBtn" class="icon-btn footer-link-label" title="${(L.help&&L.help.title)||L.footerLinks?.help||'Help'}"><span aria-hidden="true">?</span></button>
+        <button id="ftCsvBtn" class="icon-btn footer-link-label" title="${L.footerLinks?.csv || L.exportCsv}"><span aria-hidden="true">CSV</span></button>
+        <button id="ftIcsBtn" class="icon-btn footer-link-label" title="${L.footerLinks?.ics || (L.exportOooIcs||L.exportIcs)}"><span aria-hidden="true">OOO</span></button>
+        <button id="ftSettingsBtn" class="icon-btn footer-link-label" title="${L.footerLinks?.settings || L.settings}"><span aria-hidden="true">⚙</span></button>
       </div>
     </div>
     <div class="footer-wrap" style="grid-template-columns:1fr; gap:6px;">
@@ -270,9 +268,14 @@ function renderFooter(){
 // === VARIABILE GLOBALE (MIGRARE spre calendarStore) ===
 function getUser(){ return (window.calendarStore && window.calendarStore.getState().user) || null; }
 function getCurrentDate(){ return (window.calendarStore && window.calendarStore.getState().currentDate) || new Date(); }
-let maxHomeDays = 12; // poate fi personalizat și salvat local
-let maxSeats = parseInt(localStorage.getItem('calendar-max-seats')||'35',10);
-const requiredOfficeBase = 12; // regulă business
+let maxHomeDays = 12;
+let profileSelections = [];
+const maxSeats = window.officePlan.capacity;
+function homeLimitKey(username){ return `calendar-max-home:${username}`; }
+function officeTarget(weekdays, homeLimit, vacation, legalHolidays){
+  return Math.max(0, weekdays - homeLimit - vacation - legalHolidays);
+}
+window.officeTarget = officeTarget;
 // weekView functionality removed per request
 let autoSave = (localStorage.getItem('calendar-autosave')||'1')==='1';
 let dateFormat = localStorage.getItem('calendar-date-format') || 'yyyy-mm-dd';
@@ -310,6 +313,17 @@ function clearMassSelection(){
   });
   selectedMass = [];
   const popup=document.getElementById('massEditPopup'); if(popup) popup.remove();
+  updateMassSelectionUi();
+}
+function updateMassSelectionUi(){
+  if(!massSelectionBar) return;
+  massSelectionBar.hidden = !explicitMassMode;
+  if(massSelectionStatus){
+    massSelectionStatus.textContent = selectedMass.length
+      ? `${selectedMass.length} ${t('selectedDays')}`
+      : t('selectionPrompt');
+  }
+  if(applyMassBtn) applyMassBtn.disabled = selectedMass.length===0;
 }
 let saveDebounceMs = baseDebounce;
 let saveTimer = null;
@@ -318,9 +332,6 @@ let recentSaves = []; // timestamps for adaptive debounce
 const autosaveStatusEl = document.getElementById('autosaveStatus');
 const manualSaveBtn = document.getElementById('manualSaveBtn');
 const retrySaveBtn = document.getElementById('retrySaveBtn');
-const storedMaxHomeLS = parseInt(localStorage.getItem('calendar-max-home')||'');
-if(!isNaN(storedMaxHomeLS)) maxHomeDays = storedMaxHomeLS;
-if(isNaN(maxSeats) || maxSeats < 1) maxSeats = 35;
 // Months now provided through translations (monthsShort / monthsFull) to enable i18n
 const months = null; // legacy placeholder (avoid accidental use)
 
@@ -347,7 +358,8 @@ function applyVisualState(cell, value){
   if(!cell) return;
   // Clean legacy classes
   cell.classList.remove('worked-office','free','remote-work');
-  if(value){ cell.setAttribute('data-state', value); }
+  if(cell.classList.contains('legal-holiday')){ cell.setAttribute('data-state', 'holiday'); }
+  else if(value){ cell.setAttribute('data-state', value); }
   else { cell.removeAttribute('data-state'); }
   // Remove previous textual badge
   const oldBadge = cell.querySelector('.state-badge'); if(oldBadge) oldBadge.remove();
@@ -506,172 +518,80 @@ if(addHolidayBtn){
 }
 function renderUserProfile(selections){
   const user = getUser(); if(!user) return;
+  profileSelections = selections;
   const stats = {office:0, home:0, vacation:0};
-  if(Array.isArray(selections)) selections.forEach(v=>{ if(stats[v]!==undefined) stats[v]++; });
   const cd = getCurrentDate(); const year = cd.getFullYear(); const month = cd.getMonth();
   const daysInMonth = new Date(year, month+1,0).getDate();
+  const legalHolidayIndexes = new Set();
+  for(let d=1; d<=daysInMonth; d++){
+    if(holidaysRO[dateStr(year, month+1, d)]) legalHolidayIndexes.add(d-1);
+  }
+  if(Array.isArray(selections)){
+    selections.forEach((value, index)=>{
+      if(!legalHolidayIndexes.has(index) && stats[value]!==undefined) stats[value]++;
+    });
+  }
     // Working weekdays (Mon-Fri) regardless of holidays
     let workingWeekdays = 0; for(let d=1; d<=daysInMonth; d++){ const dt=new Date(year,month,d); if(!isWeekend(dt)) workingWeekdays++; }
-    // Working days excluding holidays (used for coverage & pace)
-    const workingDays = []; for(let d=1; d<=daysInMonth; d++){ const ds=dateStr(year,month+1,d); const dateObj=new Date(year,month,d); if(!isWeekend(dateObj) && !holidaysRO[ds] && !customHolidays[ds]) workingDays.push(d); }
     let legalHolidaysWorkdays=0; for(let d=1; d<=daysInMonth; d++){ const ds=dateStr(year,month+1,d); const dateObj=new Date(year,month,d); if(!isWeekend(dateObj) && holidaysRO[ds]) legalHolidaysWorkdays++; }
-  // Base (before deductions) = working weekdays - legal holiday workdays
-  const requiredOfficeBase = Math.max(0, workingWeekdays - legalHolidaysWorkdays);
   // Dynamic office requirement: (working weekdays) - maxHomeDays - vacation - legal holidays
-  const dynamicOfficeTarget = Math.max(0, workingWeekdays - maxHomeDays - stats.vacation - legalHolidaysWorkdays);
+  const dynamicOfficeTarget = officeTarget(workingWeekdays, maxHomeDays, stats.vacation, legalHolidaysWorkdays);
   const dynamicOfficeRemaining = Math.max(0, dynamicOfficeTarget - stats.office);
   const zileRamaseHome = Math.max(0, maxHomeDays - stats.home);
+  const reqInfo = document.getElementById('officeReqInfo');
+  reqInfo.hidden = !showOfficeReq;
+  reqInfo.textContent = `${t('officeRequiredDynamic')}: ${dynamicOfficeTarget} · ${t('officeRequiredDynamicTip')}`;
   const total = stats.office + stats.home + stats.vacation;
+  const netWorkingDays = Math.max(0, workingWeekdays - legalHolidaysWorkdays);
   const displayName = getUserDisplayName(user);
   const initials = getUserInitials(user);
   const officePct = dynamicOfficeTarget ? Math.min(100, Math.round((stats.office / dynamicOfficeTarget)*100)) : 100;
-  // Pace (Ritm): count only OFFICE on past working days (Mon-Fri, excluding holidays), up to today
-  const today = new Date();
-  const workingDaysPast = workingDays.filter(d=> new Date(year,month,d) <= today).length;
-  const officePastWD = workingDays.filter(d=>{
-    const dt = new Date(year, month, d);
-    if(dt > today) return false;
-    const val = selections && selections[d-1];
-    return val === 'office';
-  }).length;
-  const paceOfficePerWD = workingDaysPast ? (officePastWD / workingDaysPast) : 0;
-  let forecastCompletionDay = null;
-  if(paceOfficePerWD>0 && stats.office < dynamicOfficeTarget){
-    const remaining = dynamicOfficeTarget - stats.office;
-    const estWDNeeded = remaining / Math.max(paceOfficePerWD, 0.0001);
-    let acc=0;
-    for(const d of workingDays){
-      const dateObj=new Date(year,month,d);
-      if(dateObj < today) continue; // skip past
-      acc += 1; // assume pace ~1 per WD for projection (simplified)
-      if(acc>=estWDNeeded){ forecastCompletionDay = d; break; }
-    }
-  }
-  const forecastLabel = forecastCompletionDay? `${t('forecastCompletion')}: ${forecastCompletionDay}` : (dynamicOfficeRemaining===0? t('goalMet') : (paceOfficePerWD===0? t('noPaceData') : ''));
-  // Sparkline bars (working days only)
-  const sparkBars = workingDays.map(d=>{
-    const val = selections && selections[d-1];
-    let cls='pp-sp-bar--none'; if(val==='office') cls='pp-sp-bar--office'; else if(val==='home') cls='pp-sp-bar--home'; else if(val==='vacation') cls='pp-sp-bar--vac';
-    return `<span class="pp-sp-bar ${cls}" title="${t('day')} ${d}: ${val? t(val): t('none')}"></span>`;
-  }).join('');
-  // Distribution percentages
-  const pctOffice = total? Math.round((stats.office/total)*100):0;
-  const pctHome = total? Math.round((stats.home/total)*100):0;
-  const pctVac = total? Math.round((stats.vacation/total)*100):0;
-  const coveragePct = workingDays.length? Math.round(((stats.office+stats.home)/workingDays.length)*100):0;
-  const coverLabel = `${coveragePct}% ${t('coverage')}`;
-  // Gauge math
-  const ringSegments = Math.max(1, dynamicOfficeTarget || 1);
-  const filledSegments = Math.min(ringSegments, stats.office);
-  const rgRadius=52; const rgCirc=2*Math.PI*rgRadius; const officeProgressRatio = dynamicOfficeTarget? (stats.office/dynamicOfficeTarget):1; const rgDashOffset=(1-Math.min(1,officeProgressRatio))*rgCirc;
-  const gaugeTicks = Array.from({length: ringSegments}).map((_,i)=>{ const angle=(i/ringSegments)*2*Math.PI - Math.PI/2; const rOuter=rgRadius+6; const rInner=rgRadius-4; const x1=60+Math.cos(angle)*rInner; const y1=60+Math.sin(angle)*rInner; const x2=60+Math.cos(angle)*rOuter; const y2=60+Math.sin(angle)*rOuter; return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="rg-tick ${i<filledSegments?'rg-tick--filled':''}" />`; }).join('');
-  const homePct = maxHomeDays? Math.min(100, Math.round((stats.home/maxHomeDays)*100)) : 0; const warnHome = stats.home>maxHomeDays;
-  let thresholdClass='threshold-neutral'; if(homePct>=100) thresholdClass='threshold-full'; else if(homePct>=90) thresholdClass='threshold-high'; else if(homePct>=60) thresholdClass='threshold-mid'; if(warnHome) thresholdClass='threshold-exceeded';
-  userProfileDiv.className=''; userProfileDiv.classList.add('profile-host','fade-in');
+  const homePct = maxHomeDays ? Math.min(100, Math.round((stats.home/maxHomeDays)*100)) : 0;
+  const warnHome = stats.home>maxHomeDays;
+  userProfileDiv.className='profile-host panel fade-in';
   userProfileDiv.innerHTML = `
-  <div class="profile-panel premium" data-view="profile" aria-label="${t('profile')}">
-      <div class="pp-header">
-        <div class="pp-identity">
-          <div class="pp-avatar" aria-hidden="true">${initials}</div>
-          <div class="pp-id-block">
-            <div class="pp-name">${displayName}</div>
-            <div class="pp-sub">${t('monthsFull')[month]} ${year}</div>
-            <div class="profile-badges-row" aria-hidden="true">
-              <span class="badge-pill badge-pill--office" title="${t('office')}">${stats.office}</span>
-              <span class="badge-pill badge-pill--home" title="${t('home')}">${stats.home}</span>
-              <span class="badge-pill badge-pill--vac" title="${t('vacation')}">${stats.vacation}</span>
-              <span class="badge-pill" title="${t('totalSelected')}">${total}</span>
-            </div>
+    <div class="profile-card-v2" data-view="profile" aria-label="${t('profile')}">
+      <header class="profile-card-header">
+        <div class="profile-identity">
+          <div class="profile-avatar" aria-hidden="true"></div>
+          <div>
+            <span class="profile-kicker">${t('personalSummary')}</span>
+            <h2 class="profile-name"></h2>
+            <p>${t('monthsFull')[month]} ${year}</p>
           </div>
         </div>
-        <div class="pp-actions"><button id='logoutBtn' class='btn-prim' style="padding:6px 14px;">${translations[currentLang].logout}</button></div>
+        <button id="logoutBtn" class="profile-logout" type="button">${t('logout')}</button>
+      </header>
+      <div class="profile-primary">
+        <div class="office-progress" style="--office-progress:${officePct}">
+          <div class="office-progress-ring">
+            <span>${stats.office}</span>
+            <small>${officePct}%</small>
+          </div>
+          <div class="office-progress-copy">
+            <span>${t('plannedOffice')}</span>
+            <strong>${dynamicOfficeRemaining} ${t('remainingLabel').toLowerCase()}</strong>
+            <p>${t('officeTarget')}: ${dynamicOfficeTarget} · ${legalHolidaysWorkdays} ${t('holidays').toLowerCase()}</p>
+          </div>
+        </div>
+        <div class="home-limit-card${warnHome ? ' is-over-limit' : ''}">
+          <span>${t('home')}</span>
+          <strong>${stats.home}<small> / ${maxHomeDays}</small></strong>
+          <div class="home-limit-track" role="progressbar" aria-valuemin="0" aria-valuemax="${maxHomeDays}" aria-valuenow="${stats.home}">
+            <span style="width:${homePct}%"></span>
+          </div>
+          <p>${warnHome ? t('daysHomeExceeded') : `${t('remainingLabel')}: ${zileRamaseHome}`}</p>
+        </div>
       </div>
-      <div class="pp-mini-indicators" aria-label="${t('coreIndicators')}">
-        <div class="mi-item" title="${t('workingDaysInMonthTip')}"><span class="mi-label">${t('workingDaysInMonth')}</span><span class="mi-val">${workingWeekdays}</span></div>
-        <div class="mi-item" title="${t('homeDaysRemainingTip')}"><span class="mi-label">${t('homeRemaining')}</span><span class="mi-val">${Math.max(0, maxHomeDays - stats.home)}</span></div>
-        <div class="mi-item" title="${t('officeRequiredDynamicTip')}"><span class="mi-label">${t('officeRequiredDynamic')}</span><span class="mi-val">${dynamicOfficeTarget}</span></div>
-        <div class="mi-item" title="${t('officeRemainingDynamicTip')}"><span class="mi-label">${t('officeRemaining')}</span><span class="mi-val mi-val--remain">${dynamicOfficeRemaining}</span></div>
-      </div>
-  </div>
-  <br />
-  <div class="pp-metrics">
-  <div class="pp-metric-card pp-metric-card--office" aria-label="${t('office')} ${stats.office}/${dynamicOfficeTarget}" aria-describedby="officeGoalDesc formulaDesc" title="${t('office')} – ${stats.office} / ${dynamicOfficeTarget} (${officePct}%) · ${t('officeRequiredDynamicTip')}">
-          <div class="pp-metric-title">${t('office')}</div>
-          <div class="radial-gauge" role="img" aria-label="${t('office')} ${officePct}%">
-            <svg viewBox="0 0 120 120" class="rg-svg">
-              <defs>
-                <linearGradient id="rgGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#6366f1" />
-                  <stop offset="65%" stop-color="#3b82f6" />
-                </linearGradient>
-                <linearGradient id="rgGradDark" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#818cf8" />
-                  <stop offset="65%" stop-color="#6366f1" />
-                </linearGradient>
-              </defs>
-              <circle class="rg-track" cx="60" cy="60" r="52" />
-              <circle class="rg-progress" cx="60" cy="60" r="52" stroke-dasharray="${rgCirc}" stroke-dashoffset="${rgDashOffset}" />
-              <g class="rg-ticks">${gaugeTicks}</g>
-              <g class="rg-center">
-                <text x="60" y="56" text-anchor="middle" class="rg-val">${stats.office}</text>
-                <text x="60" y="72" text-anchor="middle" class="rg-sub">/${dynamicOfficeTarget}</text>
-                <text x="60" y="88" text-anchor="middle" class="rg-pct">${officePct}%</text>
-              </g>
-            </svg>
-          </div>
-          <!-- Legend and pace/ETA text removed by request: keep only the gauge -->
-        </div>
-        <div class="pp-metric-card" aria-label="${t('home')} ${stats.home}/${maxHomeDays}" aria-describedby="homeLimitDesc" title="${t('home')} – ${stats.home} / ${maxHomeDays} (${homePct}%)">
-          <div class="pp-metric-title">${t('home')}</div>
-          <div class="hbar ${thresholdClass} ${homePct===100 || stats.home>maxHomeDays? 'pulse-once':''}" role="progressbar" aria-valuemin="0" aria-valuemax="${maxHomeDays}" aria-valuenow="${stats.home}" style="height:18px;">
-            <div class="hbar__fill" style="width:${Math.min(100,homePct)}%;"></div>
-            <div class="hbar__label">${stats.home}/${maxHomeDays}</div>
-          </div>
-          <div class="pp-metric-note">${zileRamaseHome===0? (warnHome? `<span class='status-badge status-badge--danger'>${t('daysHomeExceeded')}</span>`: `<span class='status-badge status-badge--ok'>${t('limitReached')}</span>`): `${t('remainingLabel')}: ${zileRamaseHome}`}</div>
-        </div>
-        <div class="pp-metric-card" aria-label="${t('vacation')} ${stats.vacation}" title="${t('vacation')} – ${stats.vacation}">
-          <div class="pp-metric-title">${t('vacation')}</div>
-          <div class="pp-metric-value">${stats.vacation}</div>
-          <div class="pp-metric-note">${t('daysVacation')}<br><span class="impact-text">${stats.vacation? `−${stats.vacation} ${t('impactOffice')}`:''}</span></div>
-        </div>
-  <!-- Total card removed to avoid duplication with Working Days / coverage -->
-      </div>
-      <div class="pp-breakdown">
-  <details class="pp-advanced" open>
-          <summary class="pp-advanced__summary">${t('advancedDetails')}</summary>
-          <div class="pp-goal-chips">
-            <span class="goal-chip" title="${t('baseLabel')}"><b>${requiredOfficeBase}</b> ${t('baseLabel')}</span>
-            <span class="goal-chip" title="${t('legalLabel')}"><b>${legalHolidaysWorkdays}</b> ${t('legalLabel')}</span>
-            <span class="goal-chip" title="${t('officeRequiredDynamic')||'Zile Obligatorii Office'}"><b>${dynamicOfficeTarget}</b> ${t('officeRequiredDynamic')||'Zile Obligatorii Office'}</span>
-            <span class="goal-chip goal-chip--remain" title="${t('officeRemaining')||'Zile Rămase Office'}"><b>${dynamicOfficeRemaining}</b> ${t('officeRemaining')||'Zile Rămase Office'}</span>
-          </div>
-          <div class="pp-homebar">
-            <div style="margin-top:4px;">
-              <div class="dist-bar dist-bar--labeled" aria-label="${t('distribution')}">
-                <div class="dist-bar__seg dist-bar__seg--office" style="width:${(stats.office/Math.max(1,total))*100}%" data-pct="${pctOffice}%"></div>
-                <div class="dist-bar__seg dist-bar__seg--home" style="width:${(stats.home/Math.max(1,total))*100}%" data-pct="${pctHome}%"></div>
-                <div class="dist-bar__seg dist-bar__seg--vac" style="width:${(stats.vacation/Math.max(1,total))*100}%" data-pct="${pctVac}%"></div>
-              </div>
-              <div class="dist-leg">
-                <span><span class="dist-swatch office"></span>${t('office')} ${stats.office} (${pctOffice}%)</span>
-                <span><span class="dist-swatch home"></span>${t('home')} ${stats.home} (${pctHome}%)</span>
-                <span><span class="dist-swatch vac"></span>${t('vacation')} ${stats.vacation} (${pctVac}%)</span>
-              </div>
-            </div>
-          </div>
-          <div class="pp-sparkline" aria-hidden="true">${sparkBars}</div>
-          <div class="pp-insights" role="note">
-            <div class="pp-insight-item">${t('pace')}: <b>${paceOfficePerWD? paceOfficePerWD.toFixed(2): '—'}</b> / WD</div>
-            <div class="pp-insight-item">${t('remainingLabel')}: <b>${dynamicOfficeRemaining}</b></div>
-            <div class="pp-insight-item">${forecastLabel}</div>
-            <div class="pp-insight-item">${coverLabel}</div>
-          </div>
-        </details>
-  <span id="officeGoalDesc" class="visually-hidden">${t('office')}: ${stats.office} / ${dynamicOfficeTarget}. ${dynamicOfficeRemaining} ${t('remainingLabel')}.</span>
-        <span id="homeLimitDesc" class="visually-hidden">${t('home')}: ${stats.home} / ${maxHomeDays}. ${zileRamaseHome} ${t('remainingLabel')}.</span>
-  <span id="formulaDesc" class="visually-hidden">${t('office')} ${stats.office} / ${dynamicOfficeTarget} (${officePct}%). ${dynamicOfficeRemaining} ${t('remainingLabel')}.</span>
+      <div class="profile-facts">
+        <div><span>${t('workingDaysInMonth')}</span><strong>${netWorkingDays}</strong></div>
+        <div><span>${t('holidays')}</span><strong>${legalHolidaysWorkdays}</strong></div>
+        <div><span>${t('vacation')}</span><strong>${stats.vacation}</strong></div>
+        <div><span>${t('plannedDays')}</span><strong>${total}</strong></div>
       </div>
     </div>`;
+  userProfileDiv.querySelector('.profile-name').textContent = displayName;
+  userProfileDiv.querySelector('.profile-avatar').textContent = initials;
   // Wire logout button
   try {
     const logoutBtnEl = document.getElementById('logoutBtn');
@@ -834,6 +754,8 @@ async function generateCalendar(date){
     const year = date.getFullYear();
     const month = date.getMonth();
   const allSelections = await window.dataService.loadAllUsersMonth(year, month);
+    if(date !== getCurrentDate()) return;
+    window.officePlan.setMonth(year, month, allSelections, holidaysRO);
     // Apply user filter (team view only)
     let filteredSelections = { ...allSelections };
     if(filter.user && teamView.checked){
@@ -849,13 +771,15 @@ async function generateCalendar(date){
       }
     }
     const savedSelections = await window.dataService.loadUserMonth(getUser(), year, month);
+    if(date !== getCurrentDate()) return;
     // Build new model via diffEngine
     const model = window.diffEngine.buildModel({
       date,
       savedSelections,
       filteredSelections,
+      allSelections,
       holidays: holidaysRO,
-      customHolidays,
+      customHolidays: teamView.checked ? {} : customHolidays,
       currentLang,
       selectionMode,
       teamView: teamView.checked,
@@ -879,46 +803,14 @@ async function generateCalendar(date){
     monthTitle.textContent = `${t('monthsFull')[month]} ${year}`;
     calendarGrid.innerHTML = '';
     calendarGrid.setAttribute('role','grid');
-    calendarGrid.setAttribute('aria-colcount','7');
+    calendarGrid.setAttribute('aria-colcount','5');
     // Team legend
     if(teamView.checked){
-      const users = Object.keys(filteredSelections).sort();
-      teamLegendDiv.innerHTML = renderTeamLegend(users);
-      teamLegendDiv.style.display='flex';
-      setupLegendInteractions();
-        // Insert capacity legend helper (intuitive illustration)
-        let capLegend = document.getElementById('capacityLegend');
-        if(!capLegend){
-          capLegend = document.createElement('div');
-          capLegend.id = 'capacityLegend';
-          capLegend.className = 'capacity-legend';
-          teamLegendDiv.insertAdjacentElement('afterend', capLegend);
-        }
-  const MAX_SEATS = maxSeats;
-        capLegend.innerHTML = `
-          <div class="cap-legend-title">${t('capacityLegendTitle')}</div>
-          <div class="cap-legend-row">
-            <div class="cap-legend-swatch low"><span class="cap-legend-fill"></span></div>
-            <span class="cap-legend-label">0–39% (${t('capacityLow')})</span>
-          </div>
-          <div class="cap-legend-row">
-            <div class="cap-legend-swatch mid"><span class="cap-legend-fill"></span></div>
-            <span class="cap-legend-label">40–74% (${t('capacityMid')})</span>
-          </div>
-          <div class="cap-legend-row">
-            <div class="cap-legend-swatch high"><span class="cap-legend-fill"></span></div>
-            <span class="cap-legend-label">≥75% (${t('capacityHigh')})</span>
-          </div>
-          <div class="cap-legend-note">${t('capacity')}: n/${MAX_SEATS} · bara indică procentul ocupat</div>
-          <div class="cap-legend-current" aria-live="polite">
-            <div class="cap-legend-current-title">${t('capacitySelected')}:</div>
-            <div class="cap-legend-current-bar"><span style="width:0%"></span></div>
-            <div class="cap-legend-current-label">—</div>
-          </div>
-        `;
-    } else { teamLegendDiv.style.display='none'; }
+      teamLegendDiv.innerHTML = '';
+      teamLegendDiv.hidden = true;
+    } else { teamLegendDiv.hidden = true; }
     // Weekday headers
-    t('weekdaysShort').forEach(dayLabel=>{
+    t('weekdaysShort').slice(0,5).forEach(dayLabel=>{
       const div=document.createElement('div');
       div.className='calendar-head-cell';
       div.textContent=dayLabel; div.setAttribute('role','columnheader');
@@ -926,24 +818,35 @@ async function generateCalendar(date){
     });
   // Leading blanks (always full month view since week view removed)
   const firstDay = new Date(year, month, 1);
-  const startDay = (firstDay.getDay()+6)%7; // Luni=0
+  const startDay = firstDay.getDay()===0 || firstDay.getDay()===6 ? 0 : (firstDay.getDay()+6)%7;
   for(let i=0;i<startDay;i++){ calendarGrid.appendChild(document.createElement('div')); }
     // Render days
     for(const day of model.days){
       const d = day.d; const dateObj = new Date(year, month, d); const isWk = day.weekend; const dateString = dateStr(year, month+1, d);
-      if(isWk){
-        const cell = document.createElement('div');
-        cell.className='day disabled';
-        cell.setAttribute('data-idx', (d-1).toString());
-        cell.setAttribute('role','gridcell');
-        const label=document.createElement('div'); label.textContent=d; label.className='day-label'; cell.appendChild(label);
-        if(teamView.checked){ const wk=document.createElement('div'); wk.textContent=t('weekend'); wk.className='weekend-label'; cell.appendChild(wk); }
-        calendarGrid.appendChild(cell); continue;
-      }
+      if(isWk) continue;
       const cell=document.createElement('div'); cell.className='day'; cell.setAttribute('data-idx',(d-1).toString()); cell.setAttribute('role','gridcell');
       if(isToday(dateObj)) cell.classList.add('today');
       const label=document.createElement('div'); label.textContent=d; label.className='day-label'; cell.appendChild(label);
       if(teamView.checked){
+        if(holidaysRO[dateString]){
+          cell.dataset.state = 'holiday';
+          cell.classList.add('legal-holiday');
+          cell.dataset.holiday = day.holidayName;
+          cell.title = day.holidayName;
+          const holidayTag = document.createElement('span');
+          holidayTag.className = 'holiday-office-label';
+          holidayTag.textContent = t('holiday');
+          cell.appendChild(holidayTag);
+          const context = document.createElement('span');
+          context.className = 'holiday-context-label';
+          context.textContent = t('holidayExcluded');
+          cell.appendChild(context);
+          const name = document.createElement('span');
+          name.className = 'holiday-name-label';
+          name.textContent = day.holidayName;
+          name.title = day.holidayName;
+          cell.appendChild(name);
+        }
         const usersAtOffice = day.usersAtOffice || [];
         if(usersAtOffice.length>0){
           // Use filtered selections count so badge density reflects current filter
@@ -957,7 +860,7 @@ async function generateCalendar(date){
         else if(usersAtOffice.length===0) cell.classList.add('office-none');
         else cell.classList.add('office-mixed');
         const teamDiv=document.createElement('div'); teamDiv.className='team-users';
-        usersAtOffice.forEach(u=>{
+        usersAtOffice.slice(0, 2).forEach(u=>{
           const displayName=getUserDisplayName(u); const initials=getUserInitials(u);
           const span=document.createElement('span');
           span.className='avatar-initial';
@@ -973,10 +876,17 @@ async function generateCalendar(date){
           span.onmouseleave = ()=>{ const tip=document.getElementById('bulinaTip'); if(tip) tip.remove(); };
           teamDiv.appendChild(span);
         });
+        if(usersAtOffice.length > 2){
+          const more = document.createElement('span');
+          more.className = 'avatar-more';
+          more.textContent = `+${usersAtOffice.length - 2}`;
+          more.title = usersAtOffice.slice(2).map(getUserDisplayName).join(', ');
+          teamDiv.appendChild(more);
+        }
         cell.appendChild(teamDiv);
     // Capacity meter (max seats from settings)
   const MAX_SEATS = maxSeats;
-        const used = usersAtOffice.length;
+        const used = day.occupiedCount;
         const cap = document.createElement('div');
         cap.className = 'capacity-meter';
         const pct = Math.min(100, Math.round((used / MAX_SEATS) * 100));
@@ -993,25 +903,6 @@ async function generateCalendar(date){
   cell.classList.add('has-capacity');
         cell.dataset.userCount = used.toString();
         cell.style.cursor='pointer';
-        const updateCapLegendFor = (usedVal)=>{
-          const MAX_SEATS = maxSeats;
-          const pct = Math.min(100, Math.round((usedVal / MAX_SEATS) * 100));
-          const wrap = document.getElementById('capacityLegend');
-          if(!wrap) return;
-          const bar = wrap.querySelector('.cap-legend-current-bar span');
-          const lbl = wrap.querySelector('.cap-legend-current-label');
-          if(bar) bar.style.width = pct + '%';
-          if(lbl) lbl.textContent = `${usedVal}/${MAX_SEATS} (${pct}%)`;
-          // Colorize bar according to thresholds
-          if(bar){
-            let bg = 'linear-gradient(90deg,#22c55e,#16a34a)';
-            if(pct >= 75) bg = 'linear-gradient(90deg,#ef4444,#b91c1c)';
-            else if(pct >= 40) bg = 'linear-gradient(90deg,#f59e0b,#f97316)';
-            bar.style.background = bg;
-          }
-        };
-        // Initialize current legend with this day when rendering
-        updateCapLegendFor(used);
         cell.onclick = e=>{
           const old=document.getElementById('dayUsersPopup'); if(old) old.remove();
           const popup=document.createElement('div'); popup.id='dayUsersPopup'; popup.className='popup-day-users'; popup.style.left=(e.clientX+10)+"px"; popup.style.top=(e.clientY+10)+"px";
@@ -1034,8 +925,6 @@ async function generateCalendar(date){
           document.body.appendChild(popup);
           document.getElementById('closeDayUsersPopup').onclick=()=>popup.remove();
           setTimeout(()=>{ document.addEventListener('mousedown', function handler(ev){ if(!popup.contains(ev.target)){ popup.remove(); document.removeEventListener('mousedown', handler);} });},10);
-          // Update legend dynamic display on click
-          updateCapLegendFor(usersAtOffice.length);
         };
       } else {
         // Personal view select or cycle
@@ -1045,7 +934,21 @@ async function generateCalendar(date){
         ["","office","home","vacation"].forEach(opt=>{ const o=document.createElement('option'); o.value=opt; o.textContent=optionMap[opt]; select.appendChild(o); });
         const holidayName = day.holiday ? day.holidayName : null;
         if(holidayName){
-          cell.title = holidayName; select.disabled=true; select.value='office'; applyVisualState(cell,'office'); cell.setAttribute('data-tooltip', holidayName);
+          cell.title = holidayName; select.disabled=true; select.value='office'; applyVisualState(cell,'office');
+          if(holidaysRO[dateString]){
+            cell.dataset.state = 'holiday';
+            cell.classList.add('legal-holiday');
+            cell.setAttribute('data-holiday', holidayName);
+            const context = document.createElement('span');
+            context.className = 'holiday-context-label';
+            context.textContent = t('holidayExcluded');
+            cell.appendChild(context);
+            const name = document.createElement('span');
+            name.className = 'holiday-name-label';
+            name.textContent = holidayName;
+            name.title = holidayName;
+            cell.appendChild(name);
+          }
         }
         if(day.value && !select.disabled){ select.value = day.value; }
         applyVisualState(cell, select.value);
@@ -1078,6 +981,7 @@ async function generateCalendar(date){
             if(!cell.contains(e.target)) return;
             mouseDown=true; massEditActive=true; clearMassSelection();
             cell.classList.add('selected-mass'); selectedMass.push(d-1); lastEntered=d-1; e.preventDefault();
+            updateMassSelectionUi();
             // Fallback: show popup on mouseup anywhere
             if(!docMouseUpHandler){
               docMouseUpHandler = (ev)=>{
@@ -1094,7 +998,7 @@ async function generateCalendar(date){
           });
           cell.addEventListener('mouseenter', e=>{
             if(explicitMassMode && mouseDown && massEditActive){
-              if(!selectedMass.includes(d-1)){ cell.classList.add('selected-mass'); selectedMass.push(d-1); lastEntered=d-1; }
+              if(!selectedMass.includes(d-1)){ cell.classList.add('selected-mass'); selectedMass.push(d-1); lastEntered=d-1; updateMassSelectionUi(); }
             }
           });
           cell.addEventListener('mouseup', e=>{
@@ -1117,19 +1021,15 @@ async function generateCalendar(date){
     calendarState = model; // snapshot
     const hintEl=document.getElementById('selectionModeHint');
     if(hintEl){ const text= selectionMode==='cycle'? t('modeHintCycle'): t('modeHintDropdown'); hintEl.innerHTML = `<span class="badge">${selectionMode==='cycle'?'C':'D'}</span> ${text}`; hintEl.classList.toggle('no-cycle', selectionMode==='dropdown'); }
-    // Office requirement line
-    const reqInfoId='officeReqInfo'; let reqInfo=document.getElementById(reqInfoId);
-    if(!reqInfo){ reqInfo=document.createElement('div'); reqInfo.id=reqInfoId; reqInfo.style.cssText='font-size:11px;font-weight:500;margin:2px 6px 6px 6px;color:#64748b;'; const ref=document.getElementById('selectionModeHint'); if(ref && ref.parentNode) ref.parentNode.insertBefore(reqInfo, ref.nextSibling); }
-    if(showOfficeReq){
-      let legalHolidaysWorkdays=0; const dim=new Date(year,month+1,0).getDate(); for(let d=1; d<=dim; d++){ const ds=dateStr(year, month+1, d); const dateObj=new Date(year,month,d); if(!isWeekend(dateObj) && holidaysRO[ds]) legalHolidaysWorkdays++; }
-      let myVac = savedSelections.filter(v=>v==='vacation').length;
-      const adjusted = Math.max(0, requiredOfficeBase - (myVac + legalHolidaysWorkdays));
-      reqInfo.style.display='block'; reqInfo.textContent = `${t('adjustedOfficeRequirement')}: ${adjusted} (${t('baseLabel')} ${requiredOfficeBase} - vacation ${myVac} - legal ${legalHolidaysWorkdays})`;
-    } else { reqInfo.style.display='none'; }
+    window.officePlan.render();
     calendarGrid.classList.toggle('mode-cycle', selectionMode==='cycle');
     calendarGrid.classList.toggle('mode-dropdown', selectionMode==='dropdown');
   } finally { hideLoading(); }
 }
+calendarGrid.addEventListener('click', e=>{
+  const cell = e.target.closest('.day[data-idx]');
+  if(cell) window.officePlan.selectDay(Number(cell.dataset.idx)+1);
+});
 
 // === TEAM VIEW: Legend click-to-highlight across calendar ===
 function setupLegendInteractions(){
@@ -1183,7 +1083,7 @@ if(localStorage.getItem('calendar-dark-mode')==='true'){
 resetBtn.onclick = () => {
   if (confirm(translations[currentLang].confirmReset)) {
     const cd = getCurrentDate();
-    window.dataService.enqueueSave(getUser(), cd.getFullYear(), cd.getMonth(), []);
+    queueCalendarSave(getUser(), cd.getFullYear(), cd.getMonth(), []);
     generateCalendar(cd);
   }
 };
@@ -1202,7 +1102,7 @@ bulkOfficeBtn.onclick = () => {
     const holiday = holidaysRO[dateString] || customHolidays[dateString];
     selections.push((!weekend && !holiday) ? "office" : "");
   }
-  window.dataService.enqueueSave(getUser(), year, month, selections);
+  queueCalendarSave(getUser(), year, month, selections);
   generateCalendar(cd);
 };
 
@@ -1219,22 +1119,30 @@ bulkHomeBtn.onclick = () => {
     const holiday = holidaysRO[dateString] || customHolidays[dateString];
     selections.push((!weekend && !holiday) ? "home" : "");
   }
-  window.dataService.enqueueSave(getUser(), year, month, selections);
+  queueCalendarSave(getUser(), year, month, selections);
   generateCalendar(cd);
 };
 
 // === STATISTICI LUNARE ===
+let chartLoading = false;
 statsBtn.onclick = () => {
+  if(!statsContainer.hidden && statsContainer.childElementCount){
+    statsContainer.hidden = true;
+    statsBtn.setAttribute('aria-expanded', 'false');
+    return;
+  }
   const cd = getCurrentDate();
   // Lazy load Chart.js dacă nu este prezent
   if(typeof Chart === 'undefined'){
+    if(chartLoading) return;
+    chartLoading = true;
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/chart.js';
-    s.onload = ()=> window.buildMonthlyStats(cd, getUser(), requiredOfficeBase, maxHomeDays);
-    s.onerror = ()=>{ console.error('Chart.js load failed'); };
+    s.onload = ()=> { chartLoading = false; window.buildMonthlyStats(getCurrentDate(), getUser(), maxHomeDays); };
+    s.onerror = ()=>{ chartLoading = false; console.error('Chart.js load failed'); };
     document.head.appendChild(s);
   } else {
-    window.buildMonthlyStats(cd, getUser(), requiredOfficeBase, maxHomeDays);
+    window.buildMonthlyStats(cd, getUser(), maxHomeDays);
   }
 };
 
@@ -1260,14 +1168,28 @@ if(massModeToggleBtn){
   massModeToggleBtn.addEventListener('click', ()=>{
     explicitMassMode = !explicitMassMode;
     massModeToggleBtn.classList.toggle('active', explicitMassMode);
+    massModeToggleBtn.setAttribute('aria-pressed', String(explicitMassMode));
     massModeToggleBtn.title = explicitMassMode ? translations[currentLang].multiSelectOn : translations[currentLang].multiSelectOff;
-    if(!explicitMassMode){ clearMassSelection(); }
+    if(!explicitMassMode) clearMassSelection();
+    updateMassSelectionUi();
   });
 }
+applyMassBtn?.addEventListener('click', ()=>{
+  if(!selectedMass.length) return;
+  const last = selectedMass[selectedMass.length-1];
+  const cell = document.querySelector(`#calendarGrid .day[data-idx='${last}']`);
+  if(cell){
+    const rect = cell.getBoundingClientRect();
+    showMassEditPopup(rect.right + 8, rect.top);
+  }
+});
 function openSettings(){
   if(!settingsModal) return;
+  settingsError.textContent = '';
+  settingsSavedStatus.textContent = '';
+  document.getElementById('maxHomeDaysHint').textContent = t('floorPlan.homeHint');
+  document.getElementById('settingsAdvancedLabel').textContent = t('floorPlan.advanced');
   maxHomeDaysInput.value = maxHomeDays;
-  if(maxSeatsInput) maxSeatsInput.value = String(maxSeats||'');
   localeDateFormatSelect.value = dateFormat;
   autoSaveToggle.checked = autoSave;
   if(selectionModeSelect) selectionModeSelect.value = selectionMode;
@@ -1279,18 +1201,54 @@ function openSettings(){
   // Remove previous error states
   [baseDebounceInput,minDebounceInput,maxDebounceInput].forEach(inp=>{ if(inp) inp.classList.remove('invalid'); });
   settingsModal.classList.remove('hidden');
+  maxHomeDaysInput.focus();
 }
-function closeSettings(){ if(settingsModal) settingsModal.classList.add('hidden'); }
+function closeSettings(){ if(settingsModal){ settingsModal.classList.add('hidden'); settingsBtn.focus(); } }
 if(settingsBtn) settingsBtn.onclick = openSettings;
 if(closeSettingsBtn) closeSettingsBtn.onclick = closeSettings;
 if(settingsModal){ settingsModal.addEventListener('mousedown', e=>{ if(e.target===settingsModal) closeSettings(); }); }
-if(saveSettingsBtn){
-  saveSettingsBtn.onclick = () => {
-    maxHomeDays = parseInt(maxHomeDaysInput.value,10) || maxHomeDays;
-    if(maxSeatsInput){
-      const parsed = parseInt(maxSeatsInput.value,10);
-      if(!isNaN(parsed) && parsed>0){ maxSeats = parsed; }
+if(settingsForm){
+  settingsForm.onsubmit = async event => {
+    event.preventDefault();
+    const saveButton = document.getElementById('saveSettingsBtn');
+    const newLimit = maxHomeDaysInput.valueAsNumber;
+    if(!Number.isSafeInteger(newLimit) || newLimit<0){
+      settingsError.textContent = t('floorPlan.invalidLimit');
+      return;
     }
+    saveButton.disabled = true;
+    saveButton.dataset.previousText = saveButton.textContent;
+    saveButton.textContent = t('saving');
+    try {
+      await window.dataService.saveUserPreferences(getUser(), {
+        maxHomeDays: newLimit,
+        dateFormat: localeDateFormatSelect.value,
+        autoSave: autoSaveToggle.checked,
+        selectionMode: selectionModeSelect.value,
+        showOfficeReq: showOfficeReqToggle.checked,
+        adaptiveDebounce: adaptiveDebounceToggle.checked,
+        baseDebounce: baseDebounceInput.valueAsNumber || baseDebounce,
+        minDebounce: minDebounceInput.valueAsNumber || minDebounce,
+        maxDebounce: maxDebounceInput.valueAsNumber || maxDebounce
+      });
+      localStorage.setItem(homeLimitKey(getUser()), String(newLimit));
+      localStorage.setItem('calendar-date-format', localeDateFormatSelect.value);
+      localStorage.setItem('calendar-autosave', autoSaveToggle.checked ? '1':'0');
+      localStorage.setItem('calendar-selection-mode', selectionModeSelect.value);
+      localStorage.setItem('calendar-show-office-req', showOfficeReqToggle.checked ? '1':'0');
+      localStorage.setItem('calendar-adaptive-debounce', adaptiveDebounceToggle.checked ? '1':'0');
+      localStorage.setItem('calendar-base-debounce', String(baseDebounceInput.valueAsNumber || baseDebounce));
+      localStorage.setItem('calendar-min-debounce', String(minDebounceInput.valueAsNumber || minDebounce));
+      localStorage.setItem('calendar-max-debounce', String(maxDebounceInput.valueAsNumber || maxDebounce));
+    } catch(error){
+      console.error('Settings save failed', error);
+      settingsError.textContent = t('floorPlan.settingsError');
+      saveButton.disabled = false;
+      saveButton.textContent = saveButton.dataset.previousText || t('save');
+      return;
+    }
+    maxHomeDays = newLimit;
+    const previousMode = selectionMode;
     dateFormat = localeDateFormatSelect.value;
     autoSave = autoSaveToggle.checked;
     if(selectionModeSelect){ selectionMode = selectionModeSelect.value; }
@@ -1310,22 +1268,24 @@ if(saveSettingsBtn){
   if(minDebounceInput && parseInt(minDebounceInput.value,10)!==minDebounce) minDebounceInput.classList.add('invalid');
   if(maxDebounceInput && parseInt(maxDebounceInput.value,10)!==maxDebounce) maxDebounceInput.classList.add('invalid');
   saveDebounceMs = baseDebounce;
-    localStorage.setItem('calendar-max-home', maxHomeDays.toString());
-  localStorage.setItem('calendar-max-seats', String(maxSeats));
-    localStorage.setItem('calendar-date-format', dateFormat);
-    localStorage.setItem('calendar-autosave', autoSave? '1':'0');
-    localStorage.setItem('calendar-selection-mode', selectionMode);
-  localStorage.setItem('calendar-show-office-req', showOfficeReq? '1':'0');
-  localStorage.setItem('calendar-adaptive-debounce', adaptiveDebounce? '1':'0');
-  localStorage.setItem('calendar-base-debounce', baseDebounce.toString());
-  localStorage.setItem('calendar-min-debounce', minDebounce.toString());
-  localStorage.setItem('calendar-max-debounce', maxDebounce.toString());
   closeSettings();
-  generateCalendar(getCurrentDate());
+    renderUserProfile(profileSelections);
+    settingsSavedStatus.textContent = `${t('floorPlan.settingsSaved')} ${maxHomeDays}`;
+    if(statsContainer.childElementCount && !statsContainer.hidden){
+      window.buildMonthlyStats(getCurrentDate(), getUser(), maxHomeDays);
+    }
+    if(previousMode !== selectionMode) generateCalendar(getCurrentDate());
+    saveButton.disabled = false;
+    saveButton.textContent = saveButton.dataset.previousText || t('save');
   };
 }
 
 // === PERSIST HELPERS (debounce) ===
+function queueCalendarSave(username, year, month, selections){
+  window.dataService.enqueueSave(username, year, month, selections, {
+    onSaved: () => window.officePlan.updateUser(username, year, month, selections)
+  });
+}
 function schedulePersist(selections, year, month, opts={}){
   const {forceImmediate=false} = opts;
   const maxRetries = 3;
@@ -1343,9 +1303,10 @@ function schedulePersist(selections, year, month, opts={}){
         const norm = new Array(dimCheck).fill('').map((_,i)=> selections[i] || '');
         selections = norm;
       }
-      window.dataService.enqueueSave(u, year, month, selections);
+      queueCalendarSave(u, year, month, selections);
       updateSummary(year, month, selections);
-      renderUserProfile(selections);
+      const activeDate = getCurrentDate();
+      if(activeDate.getFullYear()===year && activeDate.getMonth()===month) renderUserProfile(selections);
       recentSaves.push(Date.now()); if(recentSaves.length>6) recentSaves = recentSaves.slice(-6);
       adaptDebounce();
       if(autosaveStatusEl){
@@ -1455,6 +1416,32 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (!sessionUser) { window.location.href = "auth.html"; return; }
   user = sessionUser.trim();
   if(window.calendarStore){ window.calendarStore.setUser(user); }
+  const savedLimit = localStorage.getItem(homeLimitKey(user));
+  if(savedLimit!==null && /^\d+$/.test(savedLimit) && Number.isSafeInteger(Number(savedLimit))){
+    maxHomeDays = Number(savedLimit);
+  }
+  try {
+    const preferences = await window.dataService.loadUserPreferences(user);
+    if(Number.isSafeInteger(preferences.maxHomeDays) && preferences.maxHomeDays>=0){
+      maxHomeDays = preferences.maxHomeDays;
+      localStorage.setItem(homeLimitKey(user), String(maxHomeDays));
+    } else if(savedLimit!==null && /^\d+$/.test(savedLimit) && Number.isSafeInteger(Number(savedLimit))){
+      await window.dataService.saveUserPreferences(user, {maxHomeDays: Number(savedLimit)});
+    }
+    if(['yyyy-mm-dd','dd.mm.yyyy','mm/dd/yyyy'].includes(preferences.dateFormat)) dateFormat = preferences.dateFormat;
+    if(['cycle','dropdown'].includes(preferences.selectionMode)) selectionMode = preferences.selectionMode;
+    if(typeof preferences.autoSave==='boolean') autoSave = preferences.autoSave;
+    if(typeof preferences.showOfficeReq==='boolean') showOfficeReq = preferences.showOfficeReq;
+    if(typeof preferences.adaptiveDebounce==='boolean') adaptiveDebounce = preferences.adaptiveDebounce;
+    if(Number.isSafeInteger(preferences.baseDebounce) && preferences.baseDebounce>=50) baseDebounce = preferences.baseDebounce;
+    if(Number.isSafeInteger(preferences.minDebounce) && preferences.minDebounce>=50) minDebounce = preferences.minDebounce;
+    if(Number.isSafeInteger(preferences.maxDebounce) && preferences.maxDebounce>=100) maxDebounce = preferences.maxDebounce;
+    if(maxDebounce<=minDebounce) maxDebounce = minDebounce+50;
+    baseDebounce = Math.min(maxDebounce, Math.max(minDebounce, baseDebounce));
+    saveDebounceMs = baseDebounce;
+  } catch(error){
+    console.error('Could not load user preferences', error);
+  }
   await loadUserNameMap();
   customHolidays = getCustomHolidays();
   renderCustomHolidays();
@@ -1464,11 +1451,15 @@ window.addEventListener('DOMContentLoaded', async () => {
   await generateCalendar(cdInit);
   const sel = await window.dataService.loadUserMonth(getUser(), cdInit.getFullYear(), cdInit.getMonth());
   renderUserProfile(sel);
-  const icon = document.getElementById("teamViewIcon");
-  if (teamView.checked) { icon.textContent = "person"; toggleTeamViewBtn.title = translations[currentLang].switchToPersonal; }
-  else { icon.textContent = "groups"; toggleTeamViewBtn.title = translations[currentLang].switchToTeam; }
+  personalViewBtn?.setAttribute('aria-pressed', String(!teamView.checked));
+  toggleTeamViewBtn?.setAttribute('aria-pressed', String(teamView.checked));
   // Keyboard navigation & shortcuts
   document.addEventListener('keydown', (e)=>{
+    if(!settingsModal.classList.contains('hidden')){
+      if(e.key==='Escape'){ e.preventDefault(); closeSettings(); }
+      return;
+    }
+    if(e.target.closest?.('input, select, textarea, button, a, summary, [contenteditable=true]')) return;
     const days = Array.from(document.querySelectorAll('#calendarGrid .day:not(.disabled)'));
     if(!days.length) return;
     const focusable = days;
@@ -1482,8 +1473,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     switch(e.key){
       case 'ArrowRight': e.preventDefault(); moveFocus(Math.min(focusable.length-1, currentIndex+1)); break;
       case 'ArrowLeft': e.preventDefault(); moveFocus(Math.max(0, currentIndex-1)); break;
-      case 'ArrowDown': e.preventDefault(); moveFocus(Math.min(focusable.length-1, currentIndex+7)); break;
-      case 'ArrowUp': e.preventDefault(); moveFocus(Math.max(0, currentIndex-7)); break;
+      case 'ArrowDown': e.preventDefault(); moveFocus(Math.min(focusable.length-1, currentIndex+5)); break;
+      case 'ArrowUp': e.preventDefault(); moveFocus(Math.max(0, currentIndex-5)); break;
       case 'Enter': {
         e.preventDefault();
         const cell = focusable[currentIndex];
@@ -1508,10 +1499,12 @@ window.addEventListener('DOMContentLoaded', async () => {
       case 'm': case 'M': {
         explicitMassMode = !explicitMassMode; if(massModeToggleBtn){ massModeToggleBtn.classList.toggle('active', explicitMassMode); massModeToggleBtn.title = explicitMassMode ? translations[currentLang].multiSelectOn : translations[currentLang].multiSelectOff; }
         if(!explicitMassMode) clearMassSelection();
+        massModeToggleBtn?.setAttribute('aria-pressed', String(explicitMassMode));
+        updateMassSelectionUi();
         break;
       }
       case 'Escape': {
-        if(explicitMassMode){ explicitMassMode=false; if(massModeToggleBtn){ massModeToggleBtn.classList.remove('active'); massModeToggleBtn.title = translations[currentLang].multiSelectOff; } clearMassSelection(); }
+        if(explicitMassMode){ explicitMassMode=false; if(massModeToggleBtn){ massModeToggleBtn.classList.remove('active'); massModeToggleBtn.title = translations[currentLang].multiSelectOff; massModeToggleBtn.setAttribute('aria-pressed','false'); } clearMassSelection(); }
         break;
       }
       default: break;
