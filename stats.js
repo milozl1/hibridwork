@@ -120,9 +120,10 @@
         let legalHolidaysWorkdays = 0; for(let d=1; d<=daysInMonth; d++){ const ds = `${year}-${pad(month+1)}-${pad(d)}`; const dateObj=new Date(year,month,d); if(dateObj.getDay()!==0 && dateObj.getDay()!==6 && window.holidaysRO && window.holidaysRO[ds]) legalHolidaysWorkdays++; }
         let zileOffice=0, zileHome=0, zileVac=0, ratariSocial=[];
         for(let i=0;i<daysInMonth;i++){
-          if(!holidayIndexes.has(i) && mySel[i]==='office'){ zileOffice++; }
-          if(!holidayIndexes.has(i) && mySel[i]==='home'){ zileHome++; }
-          if(!holidayIndexes.has(i) && mySel[i]==='vacation'){ zileVac++; }
+          const weekend = [0,6].includes(new Date(year, month, i+1).getDay());
+          if(!weekend && !holidayIndexes.has(i) && mySel[i]==='office'){ zileOffice++; }
+          if(!weekend && !holidayIndexes.has(i) && mySel[i]==='home'){ zileHome++; }
+          if(!weekend && !holidayIndexes.has(i) && mySel[i]==='vacation'){ zileVac++; }
           if(!holidayIndexes.has(i) && i>=startIdx && i<=endIdx && prezentaPeZi[i]>=pragSocial && mySel[i]!=='office') ratariSocial.push(i+1);
         }
     // Dynamic office requirement respects Max Home setting:
@@ -198,7 +199,7 @@
             <div class="stats-kpi">
               <div class="stats-kpi-label">${window.t('adjustedShort')}</div>
               <div class="stats-kpi-value">${kpiTarget}</div>
-              <div class="stats-kpi-note">${window.t('officeRequiredDynamicTip')}</div>
+              <div class="stats-kpi-note is-equation">${workingWeekdays} − ${legalHolidaysWorkdays} ${window.t('holidays').toLowerCase()} − ${zileVac} ${window.t('vacation').toLowerCase()} − ${maxHomeDays} ${window.t('homeShort')} = ${kpiTarget}</div>
             </div>
             <div class="stats-kpi">
               <div class="stats-kpi-label">${window.t('completed')}</div>
@@ -308,9 +309,9 @@
         });
 
         // Insights (alerts & recommendations)
-        const insights = [];
         const lang = window.currentLang || 'ro';
         const ttxt = (ro,en)=> (lang==='ro'? ro : en);
+        const insights = [`${workingWeekdays} ${ttxt('zile lucrătoare', 'weekdays')} − ${legalHolidaysWorkdays} ${ttxt('sărbători legale', 'legal holidays')} − ${zileVac} ${ttxt('vacanță', 'vacation')} − ${maxHomeDays} ${ttxt('limită Home', 'Home limit')} = <b>${kpiTarget}</b> ${ttxt('țintă Office', 'Office target')}.`];
         if(zileHome > maxHomeDays){
           insights.push(`<span style='color:#dc2626;font-weight:600;'>${ttxt('Home depășit', 'Home exceeded')}</span>: ${ttxt('cu', 'by')} <b>${zileHome - maxHomeDays}</b>.`);
         }

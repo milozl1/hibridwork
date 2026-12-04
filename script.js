@@ -528,21 +528,28 @@ function renderUserProfile(selections){
   }
   if(Array.isArray(selections)){
     selections.forEach((value, index)=>{
-      if(!legalHolidayIndexes.has(index) && stats[value]!==undefined) stats[value]++;
+      if(legalHolidayIndexes.has(index) || stats[value]===undefined) return;
+      if(isWeekend(new Date(year, month, index+1))) return;
+      stats[value]++;
     });
   }
-    // Working weekdays (Mon-Fri) regardless of holidays
-    let workingWeekdays = 0; for(let d=1; d<=daysInMonth; d++){ const dt=new Date(year,month,d); if(!isWeekend(dt)) workingWeekdays++; }
-    let legalHolidaysWorkdays=0; for(let d=1; d<=daysInMonth; d++){ const ds=dateStr(year,month+1,d); const dateObj=new Date(year,month,d); if(!isWeekend(dateObj) && holidaysRO[ds]) legalHolidaysWorkdays++; }
-  // Dynamic office requirement: (working weekdays) - maxHomeDays - vacation - legal holidays
+  let workingWeekdays = 0;
+  let legalHolidaysWorkdays = 0;
+  for(let d=1; d<=daysInMonth; d++){
+    const dateObj = new Date(year, month, d);
+    if(isWeekend(dateObj)) continue;
+    workingWeekdays++;
+    if(holidaysRO[dateStr(year, month+1, d)]) legalHolidaysWorkdays++;
+  }
+  // Office target = Mon–Fri − saved Home limit − vacation − legal workday holidays.
   const dynamicOfficeTarget = officeTarget(workingWeekdays, maxHomeDays, stats.vacation, legalHolidaysWorkdays);
   const dynamicOfficeRemaining = Math.max(0, dynamicOfficeTarget - stats.office);
   const zileRamaseHome = Math.max(0, maxHomeDays - stats.home);
+  const targetLabel = `${workingWeekdays} ${t('workingDaysInMonth')} − ${legalHolidaysWorkdays} ${t('holidays')} − ${stats.vacation} ${t('vacation')} − ${maxHomeDays} ${t('homeLimitShort')} = ${dynamicOfficeTarget}`;
+  const esc = (value)=> String(value).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const reqInfo = document.getElementById('officeReqInfo');
   reqInfo.hidden = !showOfficeReq;
-  reqInfo.textContent = `${t('officeRequiredDynamic')}: ${dynamicOfficeTarget} · ${t('officeRequiredDynamicTip')}`;
-  const total = stats.office + stats.home + stats.vacation;
-  const netWorkingDays = Math.max(0, workingWeekdays - legalHolidaysWorkdays);
+  reqInfo.textContent = `${t('officeRequiredDynamic')}: ${targetLabel}. ${t('targetDeductionNote')}`;
   const displayName = getUserDisplayName(user);
   const initials = getUserInitials(user);
   const officePct = dynamicOfficeTarget ? Math.min(100, Math.round((stats.office / dynamicOfficeTarget)*100)) : 100;
@@ -571,7 +578,7 @@ function renderUserProfile(selections){
           <div class="office-progress-copy">
             <span>${t('plannedOffice')}</span>
             <strong>${dynamicOfficeRemaining} ${t('remainingLabel').toLowerCase()}</strong>
-            <p>${t('officeTarget')}: ${dynamicOfficeTarget} · ${legalHolidaysWorkdays} ${t('holidays').toLowerCase()}</p>
+            <p class="target-equation" title="${esc(targetLabel)}">${t('officeTarget')}: ${dynamicOfficeTarget}</p>
           </div>
         </div>
         <div class="home-limit-card${warnHome ? ' is-over-limit' : ''}">
@@ -583,11 +590,16 @@ function renderUserProfile(selections){
           <p>${warnHome ? t('daysHomeExceeded') : `${t('remainingLabel')}: ${zileRamaseHome}`}</p>
         </div>
       </div>
-      <div class="profile-facts">
-        <div><span>${t('workingDaysInMonth')}</span><strong>${netWorkingDays}</strong></div>
-        <div><span>${t('holidays')}</span><strong>${legalHolidaysWorkdays}</strong></div>
-        <div><span>${t('vacation')}</span><strong>${stats.vacation}</strong></div>
-        <div><span>${t('plannedDays')}</span><strong>${total}</strong></div>
+      <div class="target-ledger" aria-label="${esc(targetLabel)}">
+        <p class="target-ledger-title">${t('targetBreakdown')}</p>
+        <ol>
+          <li title="${esc(t('workingDaysInMonthTip'))}"><strong>${workingWeekdays}</strong><span>${t('ledgerWeekdays')}</span></li>
+          <li class="is-minus" title="${esc(t('legalWorkdayHolidays'))}"><strong>−${legalHolidaysWorkdays}</strong><span>${t('holidays')}</span></li>
+          <li class="is-minus" title="${esc(t('vacation'))}"><strong>−${stats.vacation}</strong><span>${t('vacation')}</span></li>
+          <li class="is-minus" title="${esc(t('maxHomeDays'))}"><strong>−${maxHomeDays}</strong><span>${t('homeLimitShort')}</span></li>
+          <li class="is-result" title="${esc(t('adjustedOfficeRequirement'))}"><strong>${dynamicOfficeTarget}</strong><span>${t('ledgerTarget')}</span></li>
+        </ol>
+        <p class="target-ledger-note">${t('targetDeductionNote')}</p>
       </div>
     </div>`;
   userProfileDiv.querySelector('.profile-name').textContent = displayName;

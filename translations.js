@@ -80,6 +80,11 @@
       plannedDays: "Zile planificate",
       holidayExcluded: "Zi liberă · exclusă din total",
       officeTarget: "Ținta lunii",
+      targetBreakdown: "Calcul țintă office",
+      ledgerWeekdays: "L–V",
+      homeLimitShort: "Max Home",
+      ledgerTarget: "Țintă",
+      targetDeductionNote: "Vacanța și sărbătorile legale se scad din țintă, nu din limita Home.",
       daysOffice: "Zile Office + Sărbători",
       daysHome: "Zile Home",
       daysVacation: "Zile Vacanță",
@@ -170,7 +175,7 @@
   ,expandSidebar: "Extinde bara laterală"
   ,homeDaysRemainingTip: "Zile pe care le mai poți lucra de acasă"
   ,officeRequiredDynamic: "Zile Obligatorii Office"
-  ,officeRequiredDynamicTip: "(Zile lucrătoare - Home max - Vacanță - Legale)"
+  ,officeRequiredDynamicTip: "Luni–vineri − limita Home − vacanță − sărbători legale"
   ,officeRemaining: "Zile Rămase Office"
   ,officeRemainingDynamicTip: "Zile încă de planificat la birou"
   ,completed: "Realizat"
@@ -347,6 +352,11 @@
       plannedDays: "Planned days",
       holidayExcluded: "Day off · excluded from total",
       officeTarget: "Monthly target",
+      targetBreakdown: "Office target calculation",
+      ledgerWeekdays: "Mon–Fri",
+      homeLimitShort: "Max Home",
+      ledgerTarget: "Target",
+      targetDeductionNote: "Vacation and legal holidays reduce the office target, not the Home limit.",
       daysOffice: "Office days",
       daysHome: "Home days",
       daysVacation: "Vacation days",
@@ -437,7 +447,7 @@
   ,expandSidebar: "Expand sidebar"
   ,homeDaysRemainingTip: "Days you can still work from home"
   ,officeRequiredDynamic: "Office required"
-  ,officeRequiredDynamicTip: "(Weekdays - Max Home - Vacation - Legal)"
+  ,officeRequiredDynamicTip: "Weekdays − Home limit − vacation − legal holidays"
   ,officeRemaining: "Office remaining"
   ,officeRemainingDynamicTip: "Days still to plan at office"
   ,completed: "Completed"
