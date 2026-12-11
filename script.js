@@ -31,6 +31,7 @@ const settingsBtn = document.getElementById("settingsBtn");
 const settingsModal = document.getElementById("settingsModal");
 const closeSettingsBtn = document.getElementById("closeSettingsBtn");
 const maxHomeDaysInput = document.getElementById("maxHomeDaysInput");
+const workOfficeSelect = document.getElementById("workOfficeSelect");
 const settingsForm = document.getElementById('settingsForm');
 const settingsError = document.getElementById('settingsError');
 const settingsSavedStatus = document.getElementById('settingsSavedStatus');
@@ -112,11 +113,7 @@ if(langBtnEl){
     setLang(next);
     // Invalidate diff snapshot so we rebuild structure with new text
     calendarState = null;
-  const cd = getCurrentDate();
-  await generateCalendar(cd);
-  // Refresh profile & summary (generateCalendar already does, but safe if diff path in future supports lang)
-  const sel = await window.dataService.loadUserMonth(getUser(), cd.getFullYear(), cd.getMonth());
-    renderUserProfile(sel);
+    await generateCalendar(getCurrentDate());
   });
 }
 // Month navigation (restored)
@@ -269,9 +266,10 @@ function renderFooter(){
 function getUser(){ return (window.calendarStore && window.calendarStore.getState().user) || null; }
 function getCurrentDate(){ return (window.calendarStore && window.calendarStore.getState().currentDate) || new Date(); }
 let maxHomeDays = 12;
+let selectedOfficeId = '';
 let profileSelections = [];
-const maxSeats = window.officePlan.capacity;
 function homeLimitKey(username){ return `calendar-max-home:${username}`; }
+function officeKey(username){ return `calendar-office:${username}`; }
 function officeTarget(weekdays, homeLimit, vacation, legalHolidays){
   return Math.max(0, weekdays - homeLimit - vacation - legalHolidays);
 }
@@ -288,6 +286,7 @@ let minDebounce = parseInt(localStorage.getItem('calendar-min-debounce')||'250',
 let maxDebounce = parseInt(localStorage.getItem('calendar-max-debounce')||'1400',10);
 // Diff/render snapshot & custom holidays (may be reset on view/lang changes)
 let calendarState = null;
+let calendarRequest = 0;
 let customHolidays = {};
 // Team-view: currently selected user in legend (for highlight)
 let selectedLegendUser = null;
@@ -760,13 +759,36 @@ window.runCalendarIntegrityTest = function(){
 };
 
 // === RE-INTRODUCED CORE RENDER (async) ===
+async function loadTeamPreferences(){
+  try {
+    return await window.dataService.loadAllUserPreferences();
+  } catch(error){
+    console.error('Could not load office assignments', error);
+    return {};
+  }
+}
 async function generateCalendar(date){
+  const request = ++calendarRequest;
   showLoading();
   try {
     const year = date.getFullYear();
     const month = date.getMonth();
-  const allSelections = await window.dataService.loadAllUsersMonth(year, month);
-    if(date !== getCurrentDate()) return;
+    const [{selections: allSelections, officeIds}, preferences] = await Promise.all([
+      window.dataService.loadMonth(year, month),
+      loadTeamPreferences()
+    ]);
+    if(request !== calendarRequest || date !== getCurrentDate()) return;
+    const savedSelections = await window.dataService.loadUserMonth(getUser(), year, month);
+    if(request !== calendarRequest || date !== getCurrentDate()) return;
+
+    window.officePlan.closeDayUsers();
+    const assignments = Object.create(null);
+    for(const name of Object.keys(allSelections)){
+      const officeId = preferences[name]?.officeId;
+      assignments[name] = window.officePlan.isOffice(officeId) ? officeId : officeIds[name];
+    }
+    assignments[getUser()] = selectedOfficeId;
+    window.officePlan.setAssignments(assignments);
     window.officePlan.setMonth(year, month, allSelections, holidaysRO);
     // Apply user filter (team view only)
     let filteredSelections = { ...allSelections };
@@ -782,8 +804,6 @@ async function generateCalendar(date){
         filteredSelections[u] = filteredSelections[u].map(v=> v===filter.type? filter.type: '');
       }
     }
-    const savedSelections = await window.dataService.loadUserMonth(getUser(), year, month);
-    if(date !== getCurrentDate()) return;
     // Build new model via diffEngine
     const model = window.diffEngine.buildModel({
       date,
@@ -794,6 +814,7 @@ async function generateCalendar(date){
       customHolidays: teamView.checked ? {} : customHolidays,
       currentLang,
       selectionMode,
+      officeId: selectedOfficeId,
       teamView: teamView.checked,
       filter,
       t,
@@ -807,7 +828,7 @@ async function generateCalendar(date){
       const patch = window.diffEngine.diff(calendarState, model);
       if(patch){
   const allUsersCount = Object.keys(filteredSelections||{}).length || 0;
-  window.diffEngine.applyPatch(patch, calendarGrid, { applyVisualState, t, model, allUsersCount, getUserDisplayName, getUserInitials, stringToColor, maxSeats });
+  window.diffEngine.applyPatch(patch, calendarGrid, { applyVisualState, t, model, allUsersCount, getUserDisplayName, getUserInitials, stringToColor });
         calendarState = model; updateSummary(year, month, savedSelections); renderUserProfile(savedSelections); return;
       }
     }
@@ -896,48 +917,22 @@ async function generateCalendar(date){
           teamDiv.appendChild(more);
         }
         cell.appendChild(teamDiv);
-    // Capacity meter (max seats from settings)
-  const MAX_SEATS = maxSeats;
-        const used = day.occupiedCount;
+    const capInfo = window.officePlan.capacityInfo(day.occupiedCount);
         const cap = document.createElement('div');
         cap.className = 'capacity-meter';
-        const pct = Math.min(100, Math.round((used / MAX_SEATS) * 100));
-        // threshold class
-        let capLevel = 'low'; if(pct >= 75) capLevel = 'high'; else if(pct >= 40) capLevel = 'mid';
-        cap.setAttribute('data-level', capLevel);
+        cap.setAttribute('data-level', capInfo.level);
         cap.setAttribute('role','img');
-        cap.setAttribute('aria-label', `${t('capacity')}: ${used}/${MAX_SEATS} (${pct}%)`);
-        cap.title = `${t('capacity')}: ${used}/${MAX_SEATS} (${pct}%)`;
-  const bar = document.createElement('div'); bar.className = 'capacity-bar'; bar.style.width = pct + '%';
-  cap.appendChild(bar);
+        cap.setAttribute('aria-label', capInfo.text);
+        cap.title = capInfo.text;
+        const bar = document.createElement('div'); bar.className = 'capacity-bar'; bar.style.width = capInfo.pct + '%';
+        cap.appendChild(bar);
         cell.appendChild(cap);
-  // Reserve space so avatars don't overlap the meter
-  cell.classList.add('has-capacity');
-        cell.dataset.userCount = used.toString();
-        cell.style.cursor='pointer';
-        cell.onclick = e=>{
-          const old=document.getElementById('dayUsersPopup'); if(old) old.remove();
-          const popup=document.createElement('div'); popup.id='dayUsersPopup'; popup.className='popup-day-users'; popup.style.left=(e.clientX+10)+"px"; popup.style.top=(e.clientY+10)+"px";
-          popup.innerHTML=`<div class='popup-day-users__header'><b>${t('day')} ${d}</b><button id='closeDayUsersPopup' class='popup-close-btn' aria-label='Close'>&times;</button></div>`;
-          if(usersAtOffice.length===0){
-            const empty = document.createElement('div');
-            empty.style.color = '#888';
-            empty.textContent = t('noColleagues');
-            popup.appendChild(empty);
-          } else {
-            const list = document.createElement('ul');
-            usersAtOffice.forEach(u=>{
-              const li = document.createElement('li');
-              // Use textContent to avoid any HTML injection from display names
-              li.textContent = getUserDisplayName(u);
-              list.appendChild(li);
-            });
-            popup.appendChild(list);
-          }
-          document.body.appendChild(popup);
-          document.getElementById('closeDayUsersPopup').onclick=()=>popup.remove();
-          setTimeout(()=>{ document.addEventListener('mousedown', function handler(ev){ if(!popup.contains(ev.target)){ popup.remove(); document.removeEventListener('mousedown', handler);} });},10);
-        };
+        cell.classList.add('has-capacity');
+        cell.dataset.userCount = String(capInfo.used);
+        cell.style.cursor = 'pointer';
+        cell.tabIndex = 0;
+        cell.setAttribute('aria-haspopup', 'dialog');
+        cell.setAttribute('aria-label', `${d} ${t('monthsFull')[month]} ${year}`);
       } else {
         // Personal view select or cycle
         const select=document.createElement('select');
@@ -1036,11 +1031,25 @@ async function generateCalendar(date){
     window.officePlan.render();
     calendarGrid.classList.toggle('mode-cycle', selectionMode==='cycle');
     calendarGrid.classList.toggle('mode-dropdown', selectionMode==='dropdown');
-  } finally { hideLoading(); }
+  } finally {
+    if(request === calendarRequest) hideLoading();
+  }
 }
-calendarGrid.addEventListener('click', e=>{
-  const cell = e.target.closest('.day[data-idx]');
-  if(cell) window.officePlan.selectDay(Number(cell.dataset.idx)+1);
+function selectCalendarDay(event){
+  const cell = event.target.closest('.day[data-idx]');
+  if(!cell) return;
+  const day = calendarState?.days[Number(cell.dataset.idx)];
+  if(!day) return;
+  window.officePlan.selectDay(day.d);
+  if(calendarState.teamView){
+    window.officePlan.showDayUsers(event, day.d, day.officeRoster, { t, getUserDisplayName, anchor: cell });
+  }
+}
+calendarGrid.addEventListener('click', selectCalendarDay);
+calendarGrid.addEventListener('keydown', event => {
+  if(!calendarState?.teamView || !['Enter', ' '].includes(event.key)) return;
+  event.preventDefault();
+  selectCalendarDay(event);
 });
 
 // === TEAM VIEW: Legend click-to-highlight across calendar ===
@@ -1195,12 +1204,108 @@ applyMassBtn?.addEventListener('click', ()=>{
     showMassEditPopup(rect.right + 8, rect.top);
   }
 });
+function officeOptionLabel(office){
+  return office.name + ' · ' + office.capacity + ' ' + t('seatsShort');
+}
+function populateOfficeSelect(selected){
+  if(!workOfficeSelect || !window.officePlan) return;
+  const value = selected || workOfficeSelect.value || selectedOfficeId;
+  workOfficeSelect.replaceChildren();
+  window.officePlan.list().forEach(office => {
+    const option = document.createElement('option');
+    option.value = office.id;
+    option.textContent = officeOptionLabel(office);
+    workOfficeSelect.append(option);
+  });
+  if(window.officePlan.isOffice(value)) workOfficeSelect.value = value;
+}
+function renderOfficeChoices(selected){
+  const box = document.getElementById('officeChoiceOptions');
+  if(!box) return;
+  box.replaceChildren();
+  window.officePlan.list().forEach(office => {
+    const label = document.createElement('label');
+    label.className = 'office-choice-card';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'officeChoice';
+    input.value = office.id;
+    input.required = true;
+    input.checked = office.id === selected;
+    const body = document.createElement('span');
+    const title = document.createElement('strong');
+    title.textContent = office.name;
+    const meta = document.createElement('small');
+    meta.textContent = office.capacity + ' ' + t('seatsShort') + ' · ' + t(office.windows === 'left' ? 'windowsLeft' : 'windowsRight');
+    body.append(title, meta);
+    label.append(input, body);
+    box.append(label);
+  });
+}
+function refreshOfficeUi(){
+  populateOfficeSelect(settingsModal.classList.contains('hidden') ? selectedOfficeId : workOfficeSelect.value);
+  window.officePlan.applyLabels();
+}
+window.refreshOfficeUi = refreshOfficeUi;
+function applyWorkOffice(officeId){
+  selectedOfficeId = officeId;
+  window.officePlan.setOffice(officeId);
+  window.officePlan.setAssignment(getUser(), officeId);
+  localStorage.setItem(officeKey(getUser()), officeId);
+}
+function askOfficeChoice(retryLoad){
+  const modal = document.getElementById('officeChoiceModal');
+  const form = document.getElementById('officeChoiceForm');
+  const error = document.getElementById('officeChoiceError');
+  const button = document.getElementById('officeChoiceSave');
+  const buttonLabel = t(retryLoad ? 'retryPreferences' : 'officeChoiceSave');
+  document.getElementById('officeChoiceTitle').textContent = t(retryLoad ? 'workOffice' : 'officeChoiceTitle');
+  document.getElementById('officeChoiceLead').textContent = t(retryLoad ? 'preferencesLoadError' : 'officeChoiceLead');
+  button.textContent = buttonLabel;
+  error.textContent = '';
+  if(retryLoad) document.getElementById('officeChoiceOptions').replaceChildren();
+  else renderOfficeChoices('');
+  modal.oncancel = event => event.preventDefault();
+  modal.showModal();
+  return new Promise(resolve => {
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if(button.disabled) return;
+      const officeId = new FormData(form).get('officeChoice');
+      if(!retryLoad && !window.officePlan.isOffice(officeId)){
+        error.textContent = t('officeChoiceError');
+        return;
+      }
+      const options = Array.from(form.querySelectorAll('input[name="officeChoice"]'));
+      options.forEach(input => { input.disabled = true; });
+      button.disabled = true;
+      button.textContent = t(retryLoad ? 'floorPlan.loadingPreferences' : 'saving');
+      error.textContent = '';
+      try {
+        const result = retryLoad ? await retryLoad()
+          : await window.dataService.saveUserPreferences(getUser(), {officeId});
+        modal.close();
+        resolve(retryLoad ? result : officeId);
+      } catch(err){
+        console.error('Office setup failed', err);
+        error.textContent = t(retryLoad ? 'preferencesLoadError' : 'floorPlan.settingsError');
+      } finally {
+        options.forEach(input => { input.disabled = false; });
+        button.disabled = false;
+        button.textContent = buttonLabel;
+        if(modal.open) button.focus();
+      }
+    };
+  });
+}
 function openSettings(){
-  if(!settingsModal) return;
+  if(!settingsModal || !window.officePlan.isOffice(selectedOfficeId)) return;
   settingsError.textContent = '';
   settingsSavedStatus.textContent = '';
   document.getElementById('maxHomeDaysHint').textContent = t('floorPlan.homeHint');
+  document.getElementById('workOfficeHint').textContent = t('workOfficeHint');
   document.getElementById('settingsAdvancedLabel').textContent = t('floorPlan.advanced');
+  populateOfficeSelect(selectedOfficeId);
   maxHomeDaysInput.value = maxHomeDays;
   localeDateFormatSelect.value = dateFormat;
   autoSaveToggle.checked = autoSave;
@@ -1223,7 +1328,13 @@ if(settingsForm){
   settingsForm.onsubmit = async event => {
     event.preventDefault();
     const saveButton = document.getElementById('saveSettingsBtn');
+    if(saveButton.disabled) return;
     const newLimit = maxHomeDaysInput.valueAsNumber;
+    const nextOffice = workOfficeSelect.value;
+    if(!window.officePlan.isOffice(nextOffice)){
+      settingsError.textContent = t('officeChoiceError');
+      return;
+    }
     if(!Number.isSafeInteger(newLimit) || newLimit<0){
       settingsError.textContent = t('floorPlan.invalidLimit');
       return;
@@ -1233,6 +1344,7 @@ if(settingsForm){
     saveButton.textContent = t('saving');
     try {
       await window.dataService.saveUserPreferences(getUser(), {
+        officeId: nextOffice,
         maxHomeDays: newLimit,
         dateFormat: localeDateFormatSelect.value,
         autoSave: autoSaveToggle.checked,
@@ -1260,6 +1372,8 @@ if(settingsForm){
       return;
     }
     maxHomeDays = newLimit;
+    const previousOffice = selectedOfficeId;
+    applyWorkOffice(nextOffice);
     const previousMode = selectionMode;
     dateFormat = localeDateFormatSelect.value;
     autoSave = autoSaveToggle.checked;
@@ -1286,7 +1400,9 @@ if(settingsForm){
     if(statsContainer.childElementCount && !statsContainer.hidden){
       window.buildMonthlyStats(getCurrentDate(), getUser(), maxHomeDays);
     }
-    if(previousMode !== selectionMode) generateCalendar(getCurrentDate());
+    if(previousMode !== selectionMode || (teamView.checked && previousOffice !== nextOffice)){
+      generateCalendar(getCurrentDate());
+    }
     saveButton.disabled = false;
     saveButton.textContent = saveButton.dataset.previousText || t('save');
   };
@@ -1426,14 +1542,44 @@ window.addEventListener('DOMContentLoaded', async () => {
   if(selectionModeSelect) selectionModeSelect.value = selectionMode;
   const sessionUser = sessionStorage.getItem("calendar-current-user");
   if (!sessionUser) { window.location.href = "auth.html"; return; }
+  showLoading();
   user = sessionUser.trim();
   if(window.calendarStore){ window.calendarStore.setUser(user); }
   const savedLimit = localStorage.getItem(homeLimitKey(user));
+  const cachedOffice = localStorage.getItem(officeKey(user));
   if(savedLimit!==null && /^\d+$/.test(savedLimit) && Number.isSafeInteger(Number(savedLimit))){
     maxHomeDays = Number(savedLimit);
   }
+  const hasCachedOffice = window.officePlan.isOffice(cachedOffice);
+  const loadPreferences = () => window.dataService.loadUserPreferences(user);
+  let preferences;
   try {
-    const preferences = await window.dataService.loadUserPreferences(user);
+    preferences = await loadPreferences();
+  } catch(error){
+    console.error('Could not load user preferences', error);
+    hideLoading();
+    if(!hasCachedOffice) preferences = await askOfficeChoice(loadPreferences);
+  }
+  let officeId = preferences?.officeId;
+  if(!window.officePlan.isOffice(officeId)){
+    if(hasCachedOffice){
+      officeId = cachedOffice;
+      if(preferences){
+        try {
+          await window.dataService.saveUserPreferences(user, {officeId});
+        } catch(error){
+          console.error('Could not sync the cached office preference', error);
+        }
+      }
+    } else {
+      hideLoading();
+      officeId = await askOfficeChoice();
+    }
+  }
+  applyWorkOffice(officeId);
+  showLoading();
+  preferences ||= {};
+  try {
     if(Number.isSafeInteger(preferences.maxHomeDays) && preferences.maxHomeDays>=0){
       maxHomeDays = preferences.maxHomeDays;
       localStorage.setItem(homeLimitKey(user), String(maxHomeDays));
@@ -1454,19 +1600,18 @@ window.addEventListener('DOMContentLoaded', async () => {
   } catch(error){
     console.error('Could not load user preferences', error);
   }
+  populateOfficeSelect(selectedOfficeId);
   await loadUserNameMap();
   customHolidays = getCustomHolidays();
   renderCustomHolidays();
   // Ensure footer is rendered on first load (setLang also populates it, but order-safe)
   try { renderFooter(); } catch {}
-  const cdInit = getCurrentDate();
-  await generateCalendar(cdInit);
-  const sel = await window.dataService.loadUserMonth(getUser(), cdInit.getFullYear(), cdInit.getMonth());
-  renderUserProfile(sel);
+  await generateCalendar(getCurrentDate());
   personalViewBtn?.setAttribute('aria-pressed', String(!teamView.checked));
   toggleTeamViewBtn?.setAttribute('aria-pressed', String(teamView.checked));
   // Keyboard navigation & shortcuts
   document.addEventListener('keydown', (e)=>{
+    if(e.defaultPrevented) return;
     if(!settingsModal.classList.contains('hidden')){
       if(e.key==='Escape'){ e.preventDefault(); closeSettings(); }
       return;
@@ -1490,6 +1635,10 @@ window.addEventListener('DOMContentLoaded', async () => {
       case 'Enter': {
         e.preventDefault();
         const cell = focusable[currentIndex];
+        if(teamView.checked){
+          cell.click();
+          break;
+        }
         const sel = cell.querySelector('select');
         if(sel && !sel.disabled){
           const order = ["", "office", "home", "vacation"]; const idx = order.indexOf(sel.value); sel.value = order[(idx+1)%order.length]; applyVisualState(cell, sel.value);

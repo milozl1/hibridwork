@@ -20,7 +20,7 @@
   function saveSelectionsToDB(user, year, month, selections) {
     return db.collection("calendars")
       .doc(`${user}_${year}_${month}`)
-      .set({ user, year, month, selections, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      .set({ user, year, month, selections, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, {merge: true});
   }
   function loadSelectionsFromDB(user, year, month) {
     return db.collection("calendars")

@@ -24,15 +24,31 @@
     return sel.slice();
   }
   async function loadAllUsersMonth(y,m){
+    const {selections} = await loadMonth(y,m);
+    return selections;
+  }
+  async function loadMonth(y,m){
     const db = getDb();
     const snap = await db.collection('calendars').where('year','==',y).where('month','==',m).get();
-    const data = {};
-    snap.forEach(doc=>{ const d=doc.data(); data[d.user]=d.selections||[]; cache[key(d.user,y,m)] = (d.selections||[]).slice(); });
-    return data;
+    const selections = Object.create(null);
+    const officeIds = Object.create(null);
+    snap.forEach(doc => {
+      const data = doc.data();
+      selections[data.user] = data.selections || [];
+      cache[key(data.user,y,m)] = selections[data.user].slice();
+      if(data.officeId) officeIds[data.user] = data.officeId;
+    });
+    return {selections, officeIds};
   }
   async function loadUserPreferences(user){
     const doc = await getDb().collection('userPreferences').doc(user).get();
     return doc.exists ? doc.data() : {};
+  }
+  async function loadAllUserPreferences(){
+    const snap = await getDb().collection('userPreferences').get();
+    const data = Object.create(null);
+    snap.forEach(doc => { data[doc.id] = doc.data(); });
+    return data;
   }
   async function saveUserPreferences(user, preferences){
     await getDb().collection('userPreferences').doc(user).set({
@@ -56,7 +72,8 @@
         // linear (could batch() later)
         for(const item of batchItems){
           const {user,y,m,selections,opts} = item;
-          await db.collection('calendars').doc(key(user,y,m)).set({ user, year:y, month:m, selections, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+          const payload = { user, year:y, month:m, selections, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+          await db.collection('calendars').doc(key(user,y,m)).set(payload, {merge:true});
           opts.onSaved?.();
         }
       }
@@ -64,5 +81,5 @@
     finally { flushing = false; }
   }
   function getPendingCount(){ return writeQueue.length; }
-  window.dataService = { loadUserMonth, loadAllUsersMonth, loadUserPreferences, saveUserPreferences, enqueueSave, flush, getPendingCount };
+  window.dataService = { loadUserMonth, loadAllUsersMonth, loadMonth, loadUserPreferences, loadAllUserPreferences, saveUserPreferences, enqueueSave, flush, getPendingCount };
 })();

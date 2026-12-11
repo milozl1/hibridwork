@@ -3,9 +3,10 @@
 
 ## Planul biroului și limita Home
 
-- În panoul **Planul biroului**, alege data din listă sau apasă pe o zi din calendar. Cele 32 de locuri sunt dispuse în patru bancuri, unul sub altul, cu câte patru locuri față în față și geamurile marcate pe dreapta. Scaunele colorate reprezintă prezența planificată, nu locuri rezervate sau alocate.
-- Dacă prezența depășește 32 de persoane, panoul afișează câte sunt peste capacitate. Filtrele de calendar nu reduc ocuparea afișată.
-- În **Setări**, poți modifica limita lunară Home, inclusiv la `0`. După salvare, profilul și statisticile folosesc noua valoare. Limita se salvează în contul utilizatorului și se sincronizează între dispozitive.
+- La prima conectare, dacă biroul nu este setat, aplicația cere o singură dată biroul din care lucrezi. Alegerea se salvează în cont și poate fi schimbată ulterior din **Setări**.
+- Planul din dreapta arată capacitatea biroului ales: Foreign Trade & Transport Management are 32 de locuri, în patru bancuri față în față, cu geamurile pe dreapta. Alt Birou are 20 de locuri, cu geamurile pe stânga. Scaunele colorate reprezintă prezența planificată a colegilor din acel birou, nu locuri rezervate.
+- Calendarul de echipă rămâne comun. La clic pe o zi, lista este împărțită pe birouri. Filtrele de calendar nu reduc ocuparea din plan.
+- În **Setări**, poți modifica biroul și limita lunară Home, inclusiv la `0`. După salvare, profilul, planul și statisticile folosesc noile valori. Ambele se salvează în cont și se sincronizează între dispozitive.
 
 ## Statistici lunare
 

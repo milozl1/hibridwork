@@ -113,10 +113,23 @@
       weekend: "Weekend",
       day: "Ziua",
       settings: "Setări",
+            workOffice: "Biroul din care lucrezi",
+            workOfficeHint: "Biroul se salvează în cont. Planul arată ocuparea acestui birou, iar calendarul echipei include toate birourile.",
+            officeChoiceTitle: "Alege biroul din care lucrezi",
+            officeChoiceLead: "Alegerea se face o dată și poate fi schimbată ulterior din Setări.",
+            officeChoiceSave: "Continuă",
+            officeChoiceError: "Selectează biroul din care lucrezi.",
+            preferencesLoadError: "Preferințele contului nu s-au putut încărca. Încearcă din nou.",
+            retryPreferences: "Reîncearcă",
+            unassignedOffice: "Fără birou setat",
+            noOneHere: "Nimeni",
+            seatsShort: "locuri",
+            windowsRight: "Geamuri pe dreapta",
+            windowsLeft: "Geamuri pe stânga",
       floorPlan: {
         eyebrow: "Planificare echipă", title: "Planul biroului", dateLabel: "Ziua afișată",
         occupied: "Ocupat", free: "Liber",
-        note: "Prezență planificată, fără rezervare sau alocare nominală.",
+              note: "Prezență planificată pentru biroul selectat. Scaunele nu sunt rezervate nominal.",
         over: "peste capacitate", full: "Toate locurile ocupate", available: "locuri disponibile",
         homeHint: "Limita se salvează în cont și este disponibilă pe toate dispozitivele.",
         advanced: "Setări avansate de salvare", invalidLimit: "Introdu un număr întreg de la 0 în sus.",
@@ -385,10 +398,23 @@
       weekend: "Weekend",
       day: "Day",
       settings: "Settings",
+            workOffice: "Office you work from",
+            workOfficeHint: "The choice is saved to your account. The floor plan shows this office; the team calendar stays shared.",
+            officeChoiceTitle: "Choose the office you work from",
+            officeChoiceLead: "You choose once. You can change it later in Settings.",
+            officeChoiceSave: "Continue",
+            officeChoiceError: "Select the office you work from.",
+            preferencesLoadError: "Account preferences could not be loaded. Try again.",
+            retryPreferences: "Try again",
+            unassignedOffice: "No office set",
+            noOneHere: "No one",
+            seatsShort: "seats",
+            windowsRight: "Windows on the right",
+            windowsLeft: "Windows on the left",
       floorPlan: {
         eyebrow: "Team planning", title: "Office floor plan", dateLabel: "Displayed day",
         occupied: "Occupied", free: "Free",
-        note: "Planned attendance only. Seats are not assigned or reserved.",
+              note: "Planned attendance for the selected office. Seats are not reserved by name.",
         over: "over capacity", full: "All seats occupied", available: "seats available",
         homeHint: "The limit is saved to your account and available on every device.",
         advanced: "Advanced save settings", invalidLimit: "Enter a whole number of 0 or more.",
@@ -652,6 +678,12 @@
       const keyboardHelpBtn = document.getElementById('keyboardHelpBtn'); if(keyboardHelpBtn) keyboardHelpBtn.title = (translations[lang].help && translations[lang].help.title) || translations[lang].keyboardHelp || 'Help';
       const settingsTitle = document.getElementById('settingsTitle'); if(settingsTitle) settingsTitle.textContent = translations[lang].settingsTitle;
       const labelMaxHomeDays = document.getElementById('labelMaxHomeDays'); if(labelMaxHomeDays) labelMaxHomeDays.textContent = translations[lang].maxHomeDays;
+      const labelWorkOffice = document.getElementById('labelWorkOffice'); if(labelWorkOffice) labelWorkOffice.textContent = translations[lang].workOffice;
+      const workOfficeHint = document.getElementById('workOfficeHint'); if(workOfficeHint) workOfficeHint.textContent = translations[lang].workOfficeHint;
+      const officeChoiceTitle = document.getElementById('officeChoiceTitle'); if(officeChoiceTitle) officeChoiceTitle.textContent = translations[lang].officeChoiceTitle;
+      const officeChoiceLead = document.getElementById('officeChoiceLead'); if(officeChoiceLead) officeChoiceLead.textContent = translations[lang].officeChoiceLead;
+      const officeChoiceSave = document.getElementById('officeChoiceSave'); if(officeChoiceSave) officeChoiceSave.textContent = translations[lang].officeChoiceSave;
+      if(typeof window.refreshOfficeUi === 'function') window.refreshOfficeUi();
       const labelDateFormat = document.getElementById('labelDateFormat'); if(labelDateFormat) labelDateFormat.textContent = translations[lang].dateFormat;
       const labelAutoSave = document.getElementById('labelAutoSave'); if(labelAutoSave){ const cb=labelAutoSave.querySelector('input'); labelAutoSave.innerHTML=''; if(cb) labelAutoSave.appendChild(cb); labelAutoSave.append(' '+translations[lang].autoSave); }
       const labelSelectionMode = document.getElementById('labelSelectionMode'); if(labelSelectionMode) labelSelectionMode.textContent = translations[lang].selectionMode;

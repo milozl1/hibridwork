@@ -1,34 +1,39 @@
 // diffEngine.js - responsible for building calendar model + diffing (Sprint A)
 (function(){
   function buildModel(opts){
-  const { date, savedSelections, filteredSelections, allSelections, holidays, customHolidays, currentLang, selectionMode, teamView, filter, isWeekend, dateStr } = opts;
+    const { date, savedSelections, filteredSelections, allSelections, holidays, customHolidays, currentLang, selectionMode, officeId, teamView, filter, isWeekend, dateStr } = opts;
     const year = date.getFullYear();
     const month = date.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const model = { year, month, lang: currentLang, selectionMode, teamView: !!teamView, filter:{...filter}, daysInMonth, days: [] };
+    const teamSize = Object.keys(filteredSelections).length;
+    const model = { year, month, lang: currentLang, selectionMode, officeId, teamView: !!teamView, teamSize, filter:{...filter}, daysInMonth, days: [] };
     for(let d=1; d<=daysInMonth; d++){
       const dateObj = new Date(year, month, d);
       const weekend = isWeekend(dateObj);
       const ds = dateStr(year, month+1, d);
       const holidayName = holidays[ds] || customHolidays[ds] || '';
       const selValue = savedSelections[d-1] || (holidayName? 'office':'');
-  let usersAtOffice = [];
+      const usersAtOffice = [];
+      const officeRoster = [];
       if(teamView && !weekend && !holidayName){
         for(const [u, sel] of Object.entries(filteredSelections||{})){
           if(sel && sel[d-1] === 'office') usersAtOffice.push(u);
         }
+        for(const [u, sel] of Object.entries(allSelections||{})){
+          if(sel && sel[d-1] === 'office') officeRoster.push(u);
+        }
       }
-  const membershipKey = usersAtOffice.length ? usersAtOffice.slice().sort().join('|') : '';
-  const occupiedCount = teamView && !weekend && !holidayName ? window.officePlan.countOffice(allSelections, d) : 0;
-  model.days.push({ d, idx:d-1, weekend, holiday: !!holidayName, holidayName, value: selValue, usersAtOfficeCount: usersAtOffice.length, usersAtOffice, membershipKey, occupiedCount });
+      const membershipKey = usersAtOffice.slice().sort().join('|');
+      const occupiedCount = teamView && !weekend && !holidayName ? window.officePlan.countOffice(allSelections, d) : 0;
+      model.days.push({ d, idx:d-1, weekend, holiday: !!holidayName, holidayName, value: selValue, usersAtOfficeCount: usersAtOffice.length, usersAtOffice, officeRoster, membershipKey, occupiedCount });
     }
     return model;
   }
   function canPatch(prevModel, nextModel){
     if(!prevModel) return false;
-    const keys = ['year','month','lang','selectionMode','teamView'];
+    const keys = ['year','month','lang','selectionMode','officeId','teamView','teamSize'];
     for(const k of keys){ if(prevModel[k] !== nextModel[k]) return false; }
-    if(nextModel.filter.type || nextModel.filter.user) return false;
+    if(prevModel.filter.type || prevModel.filter.user || nextModel.filter.type || nextModel.filter.user) return false;
     // Allow patch for team view too if same month/year & no filters (we'll only update changed cells lightweight)
     return true;
   }
@@ -151,35 +156,14 @@
           const bar = document.createElement('div'); bar.className = 'capacity-bar'; meter.appendChild(bar);
           cell.appendChild(meter);
         }
-  const MAX_SEATS = helpers.maxSeats;
-        const used = day.occupiedCount;
-        const pct = Math.min(100, Math.round((used / MAX_SEATS) * 100));
-        let capLevel = 'low'; if(pct >= 75) capLevel = 'high'; else if(pct >= 40) capLevel = 'mid';
-        meter.setAttribute('data-level', capLevel);
+        const capInfo = window.officePlan.capacityInfo(day.occupiedCount);
+        meter.setAttribute('data-level', capInfo.level);
         meter.setAttribute('role','img');
-        meter.setAttribute('aria-label', `${t('capacity')}: ${used}/${MAX_SEATS} (${pct}%)`);
-        meter.title = `${t('capacity')}: ${used}/${MAX_SEATS} (${pct}%)`;
-        const barEl = meter.querySelector('.capacity-bar'); if(barEl) barEl.style.width = pct + '%';
+          meter.setAttribute('aria-label', capInfo.text);
+          meter.title = capInfo.text;
+          const barEl = meter.querySelector('.capacity-bar'); if(barEl) barEl.style.width = capInfo.pct + '%';
         cell.classList.add('has-capacity');
-        cell.dataset.userCount = String(used);
-
-        // Rebind click to show updated list popup and update legend current bar
-        cell.style.cursor = 'pointer';
-        cell.onclick = (e)=>{
-          const old=document.getElementById('dayUsersPopup'); if(old) old.remove();
-          const popup=document.createElement('div'); popup.id='dayUsersPopup'; popup.className='popup-day-users'; popup.style.left=(e.clientX+10)+"px"; popup.style.top=(e.clientY+10)+"px";
-          popup.innerHTML=`<div class='popup-day-users__header'><b>${t('day')} ${day.d}</b><button id='closeDayUsersPopup' class='popup-close-btn' aria-label='Close'>&times;</button></div>`;
-          if(!day.usersAtOfficeCount){
-            const empty = document.createElement('div'); empty.style.color = '#888'; empty.textContent = t('noColleagues'); popup.appendChild(empty);
-          } else {
-            const list = document.createElement('ul');
-            (day.usersAtOffice||[]).forEach(u=>{ const li=document.createElement('li'); li.textContent = (helpers.getUserDisplayName? helpers.getUserDisplayName(u): u); list.appendChild(li); });
-            popup.appendChild(list);
-          }
-          document.body.appendChild(popup);
-          const closeBtn = document.getElementById('closeDayUsersPopup'); if(closeBtn) closeBtn.onclick = ()=> popup.remove();
-          setTimeout(()=>{ document.addEventListener('mousedown', function handler(ev){ if(!popup.contains(ev.target)){ popup.remove(); document.removeEventListener('mousedown', handler);} });},10);
-        };
+        cell.dataset.userCount = String(capInfo.used);
       } else {
         applyVisualState(cell, day.value);
         const selEl = cell.querySelector('select'); if(selEl && !selEl.disabled) selEl.value = day.value;

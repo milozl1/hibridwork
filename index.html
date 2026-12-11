@@ -145,7 +145,10 @@
           <section class="office-plan panel" aria-labelledby="officePlanTitle">
             <div class="office-plan-header">
               <span class="panel-icon ui-symbol" aria-hidden="true">▦</span>
-              <h2 id="officePlanTitle"></h2>
+              <div class="office-plan-heading-copy">
+                <p class="office-plan-eyebrow" id="officePlanEyebrow"></p>
+                <h2 id="officePlanTitle"></h2>
+              </div>
             </div>
             <label class="office-plan-date"><span id="officePlanDateLabel"></span>
               <select id="officePlanDay" aria-labelledby="officePlanDateLabel"></select>
@@ -154,10 +157,10 @@
               <strong id="officePlanCount"></strong>
               <span id="officePlanStatus"></span>
             </div>
-            <div class="office-plan-map">
+            <div class="office-plan-map" id="officePlanMap" data-windows="right">
               <div class="office-plan-benches" id="officePlanBenches" aria-hidden="true"></div>
               <div class="office-plan-windows">
-                <div class="office-plan-window-panes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div class="office-plan-window-panes" id="officePlanWindowPanes" aria-hidden="true"></div>
               </div>
             </div>
             <div class="office-plan-legend" aria-hidden="true">
@@ -192,6 +195,9 @@
             <button id="closeSettingsBtn" type="button" class="icon-btn" aria-label="Închide"><span class="ui-symbol" aria-hidden="true">×</span></button>
           </div>
           <div class="modal-body">
+            <label for="workOfficeSelect" id="labelWorkOffice">Biroul din care lucrezi</label>
+            <select id="workOfficeSelect" required aria-describedby="workOfficeHint"></select>
+            <small id="workOfficeHint"></small>
             <label for="maxHomeDaysInput" id="labelMaxHomeDays">Zile maxime Home Office / lună</label>
             <input type="number" id="maxHomeDaysInput" min="0" step="1" required aria-describedby="maxHomeDaysHint" />
             <small id="maxHomeDaysHint"></small>
@@ -225,6 +231,21 @@
           </div>
         </form>
       </div>
+      <dialog id="officeChoiceModal" class="modal" aria-labelledby="officeChoiceTitle" aria-describedby="officeChoiceLead">
+        <form class="modal-content office-choice" id="officeChoiceForm">
+          <div class="modal-header">
+            <h3 id="officeChoiceTitle">Alege biroul din care lucrezi</h3>
+          </div>
+          <div class="modal-body">
+            <p class="office-choice-lead" id="officeChoiceLead"></p>
+            <div class="office-choice-options" id="officeChoiceOptions"></div>
+            <p class="office-choice-error" id="officeChoiceError" role="alert"></p>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" id="officeChoiceSave">Continuă</button>
+          </div>
+        </form>
+      </dialog>
       <!-- Loading Overlay -->
       <div id="loadingOverlay" class="loading-overlay hidden" aria-hidden="true">
         <div class="spinner"></div>

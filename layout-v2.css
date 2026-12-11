@@ -741,8 +741,9 @@ body.dark-mode .planner-overview .profile-panel.premium {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 0;
 }
-.office-plan-header { display: flex; justify-content: flex-start; align-items: center; gap: 9px; margin-bottom: 12px; }
-.office-plan-header h2 { margin: 0; color: inherit; font-size: 1.02rem; letter-spacing: -.02em; }
+.office-plan-header { display: flex; justify-content: flex-start; align-items: flex-start; gap: 9px; margin-bottom: 12px; }
+.office-plan-heading-copy { min-width: 0; }
+.office-plan-header h2 { margin: 0; color: inherit; font-size: 1.02rem; line-height: 1.22; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .panel-icon {
   display: grid;
   place-items: center;
@@ -768,9 +769,11 @@ body.dark-mode .planner-overview .profile-panel.premium {
 .office-plan-summary [data-level="full"] { color: #a63e14; }
 body.dark-mode .office-plan-summary [data-level="full"] { color: #ffbb90; }
 .office-plan-summary [data-level="closed"] { color: var(--plan-muted); }
+.office-plan-map[data-windows="left"] { grid-template-columns: 14px minmax(0, 1fr); }
+.office-plan-map[data-windows="left"] .office-plan-windows { order: -1; }
 .office-plan-map {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 14px;
   gap: clamp(7px, 1.3vw, 16px);
   padding: clamp(10px, 1.5vw, 18px);
   border: 1px solid var(--plan-border);
@@ -795,7 +798,8 @@ body.dark-mode .office-plan-summary [data-level="full"] { color: #ffbb90; }
   background: var(--plan-panel);
   box-shadow: 0 3px 10px rgba(28, 53, 78, .05);
 }
-.office-seat-row { grid-area: top; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(3px, .6vw, 8px); }
+.office-seat-row { grid-area: top; display: grid; grid-template-columns: repeat(var(--seats, 4), minmax(0, 1fr)); gap: clamp(3px, .6vw, 8px); }
+.office-bench.is-short .office-seat-row { grid-template-columns: repeat(var(--seats, 2), minmax(0, 34px)); justify-content: center; }
 .office-seat-row:last-child { grid-area: bottom; }
 .office-chair {
   position: relative;
@@ -832,8 +836,8 @@ body.dark-mode .office-plan-summary [data-level="full"] { color: #ffbb90; }
   border-radius: 4px;
   background: linear-gradient(180deg, #d7e3ec, var(--plan-desk));
 }
-.office-plan-windows { display: flex; align-items: stretch; gap: 5px; color: var(--plan-muted); }
-.office-plan-window-panes { display: grid; grid-template-rows: repeat(4, 1fr); gap: 8px; width: 7px; }
+.office-plan-windows { display: flex; align-items: stretch; justify-content: center; min-width: 10px; color: var(--plan-muted); }
+.office-plan-window-panes { display: grid; grid-auto-rows: 1fr; gap: 8px; width: 8px; min-width: 8px; }
 .office-plan-window-panes i {
   min-height: 34px;
   border: 1px solid var(--plan-glass);
@@ -846,6 +850,61 @@ body.dark-mode .office-plan-summary [data-level="full"] { color: #ffbb90; }
 .office-plan-legend span::before { content: ""; width: 10px; height: 10px; border: 1px solid var(--plan-seat-edge); border-radius: 3px; background: var(--plan-seat); }
 #officePlanOccupied::before { background: var(--plan-accent); border-color: var(--plan-accent); }
 .office-plan-note { margin: 7px 0 0; font-size: .74rem; color: var(--plan-muted); }
+#officeChoiceModal:not([open]) { display: none; }
+#officeChoiceModal.modal {
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+  background: rgba(244, 248, 251, .78);
+}
+#officeChoiceModal::backdrop { background: transparent; }
+.office-choice.modal-content { max-height: 100%; overflow: auto; box-sizing: border-box; }
+.office-choice-lead { margin: 0; color: #52667b; font-size: .86rem; line-height: 1.45; text-transform: none; letter-spacing: 0; }
+.office-choice-options { display: grid; gap: 10px; }
+.office-choice-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #d5e0e8;
+  border-radius: 12px;
+  background: #fff;
+  color: #1d3348;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.office-choice-card:has(input:checked) { border-color: #087c71; background: #f3fbf9; box-shadow: inset 0 0 0 1px #087c71; }
+.office-choice-card:has(input:focus-visible) { outline: 2px solid #087c71; outline-offset: 2px; }
+.office-choice-card span { display: grid; gap: 2px; min-width: 0; }
+.office-choice-card strong,
+.office-choice-card small { display: block; letter-spacing: 0; text-transform: none; }
+.office-choice-card strong { font-size: .92rem; line-height: 1.3; overflow-wrap: anywhere; }
+.office-choice-card small { color: #607489; font-size: .75rem; font-weight: 650; }
+.office-choice-error { min-height: 1.2em; margin: 0; color: #b42318; font-size: .78rem; }
+#dayUsersPopup.popup-day-users {
+  box-sizing: border-box;
+  min-width: min(220px, calc(100vw - 24px));
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  padding: 12px 14px;
+}
+.calendar-grid .day[aria-haspopup="dialog"]:focus-visible { outline: 2px solid #596fd5; outline-offset: 2px; }
+.day-office-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e4ebf1; }
+.day-office-group header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.day-office-group h3 { margin: 0; font-size: .78rem; line-height: 1.3; overflow-wrap: anywhere; }
+.day-office-group.is-current h3 { color: #087c71; }
+.day-office-group header strong { color: #607489; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.day-office-group .is-empty { margin: 4px 0 0; color: #7b8b9c; font-size: .78rem; }
+.day-office-group ul { margin: 6px 0 0 16px; }
 .planner-overview .profile-host {
   grid-area: profile;
   padding: 0;
@@ -1060,6 +1119,16 @@ body.dark-mode.team-view-active .calendar-grid .day.office-mixed { background: #
 body.dark-mode.team-view-active .calendar-grid .day[data-state="holiday"] { background: #4b252a !important; border-color: #f06a75 !important; }
 body.dark-mode .planner-overview .pp-metric-card--office { background: #233552; border-color: #3f5276; }
 body.dark-mode .office-plan-map { background: var(--plan-detail); box-shadow: inset 0 1px 0 rgba(255,255,255,.03); }
+body.dark-mode #officeChoiceModal.modal { background: rgba(10, 16, 24, .62); }
+body.dark-mode .office-choice-lead { color: #b7c6d6; }
+body.dark-mode .office-choice-card { border-color: #3a5168; background: #1b2c40; color: #e7eef6; }
+body.dark-mode .office-choice-card small { color: #9eb0c3; }
+body.dark-mode .office-choice-card:has(input:checked) { border-color: #36b7a3; background: #17362f; }
+body.dark-mode .office-choice-error { color: #ffaba2; }
+body.dark-mode .day-office-group { border-color: #3a5168; }
+body.dark-mode .day-office-group.is-current h3 { color: #5ed3c2; }
+body.dark-mode .day-office-group header strong,
+body.dark-mode .day-office-group .is-empty { color: #9eb0c3; }
 body.dark-mode .office-desk { background: linear-gradient(180deg, #69839b, var(--plan-desk)); }
 
 @media (max-width: 1190px) {
